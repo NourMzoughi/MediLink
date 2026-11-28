@@ -1,0 +1,39 @@
+# IntelliJ
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# Maven / Java
+**/target/
+**/build/
+*.class
+*.log
+
+# Node.js
+**/node_modules/
+
+# Python
+**/__pycache__/
+**/venv/
+**/.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml
+*.pem
+*.key
+*.p12
+
+# Docker volumes
+**/pgdata/
+**/postgres-data/
+**/mysql-data/
+
+# Windows
+Thumbs.db
