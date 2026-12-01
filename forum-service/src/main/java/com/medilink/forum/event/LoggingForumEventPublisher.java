@@ -16,6 +16,8 @@ public class LoggingForumEventPublisher {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onForumEvent(ForumEvent event) {
-        log.info("[événement non publié - RabbitMQ désactivé] {} : {}", event.routingKey(), event);
+        for (ForumIntegrationEvent message : ForumIntegrationMapper.toIntegrationEvents(event)) {
+            log.info("[événement non publié - RabbitMQ désactivé] {} : {}", message.routingKey(), message);
+        }
     }
 }

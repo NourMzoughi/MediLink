@@ -19,12 +19,22 @@ spring:
         format_sql: true
     show-sql: false
 
-  # Étape 9 : RabbitMQ
+  # Étape 9 : RabbitMQ (même broker et mêmes variables que event-volunteer-service)
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USERNAME:guest}
+    username: ${RABBITMQ_USERNAME:${RABBITMQ_USER:guest}}
     password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # message en échec : 2 nouvelles tentatives, puis rejet -> DLQ (medilink.forum.health-events.v1.dlq)
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2
+          max-interval: 2s
 
   cloud:
     openfeign:
@@ -32,6 +42,9 @@ spring:
         config:
           user-service:
             connect-timeout: 3000
+            read-timeout: 3000
+          event-volunteer-service:
+            connect-timeout: 2000
             read-timeout: 3000
 
 # Étape 8 : Eureka (désactivé par défaut pour pouvoir lancer le service seul)
@@ -56,10 +69,25 @@ forum:
       validation-enabled: ${USER_VALIDATION_ENABLED:false}
       # vide = résolution par Eureka (lb://user-service) ; sinon URL directe
       url: ${USER_SERVICE_URL:}
+    event-volunteer-service:
+      # vide = résolution par Eureka ; sinon URL directe (ex. http://localhost:8085)
+      url: ${EVENT_VOLUNTEER_SERVICE_URL:}
   events:
     # true = publier les événements dans RabbitMQ ; false = simple log
     enabled: ${FORUM_EVENTS_ENABLED:false}
-    exchange: forum.exchange
+    # exchange topic commun à l'équipe (clés medilink.<service>.<ressource>.<action>.v1)
+    exchange: medilink.events
+    # file lue par le futur service Notification
+    notification-queue: medilink.notification.forum.v1
+  integration:
+    health-events:
+      # republier les événements de santé publiés (event-volunteer-service) en discussions du forum
+      enabled: ${FORUM_HEALTH_EVENTS_ENABLED:true}
+      queue: medilink.forum.health-events.v1
+      routing-key: medilink.event-volunteer.health-event.published.v1
+      blood-donation-category: Don de sang
+      default-category: Santé générale
+      system-author-id: ${FORUM_SYSTEM_AUTHOR_ID:1}
 
 management:
   endpoints:

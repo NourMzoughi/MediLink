@@ -94,19 +94,30 @@ public class ForumPostService {
     public PostResponse create(PostCreateRequest request) {
         ForumCategory category = categoryService.getEntity(request.categoryId());
         userValidationService.assertUserExists(request.authorId());
+        return ForumMapper.toResponse(persistNewPost(category, request.authorId(), request.title(), request.content()));
+    }
 
+    /**
+     * Création par le système (ex. événement de santé republié depuis le service Événement & Volontariat).
+     * Pas de vérification OpenFeign de l'auteur : l'identifiant vient d'un autre microservice de confiance.
+     */
+    public ForumPost createSystemPost(ForumCategory category, Long authorId, String title, String content) {
+        return persistNewPost(category, authorId, title, content);
+    }
+
+    private ForumPost persistNewPost(ForumCategory category, Long authorId, String title, String content) {
         ForumPost post = new ForumPost();
         post.setCategory(category);
-        post.setAuthorId(request.authorId());
-        post.setTitle(request.title().trim());
-        post.setContent(request.content().trim());
+        post.setAuthorId(authorId);
+        post.setTitle(title.trim());
+        post.setContent(content.trim());
         post.setStatus(PostStatus.PUBLISHED);
         post.setCreatedAt(LocalDateTime.now());
 
         ForumPost saved = postRepository.save(post);
-        eventPublisher.publishEvent(new PostCreatedEvent(saved.getId(), category.getId(), saved.getAuthorId(),
-                saved.getTitle(), saved.getCreatedAt()));
-        return ForumMapper.toResponse(saved);
+        eventPublisher.publishEvent(new PostCreatedEvent(saved.getId(), category.getId(), category.getName(),
+                saved.getAuthorId(), saved.getTitle(), saved.getCreatedAt()));
+        return saved;
     }
 
     /** Règles : seul l'auteur modifie ; un post masqué ou supprimé n'est plus modifiable. */
