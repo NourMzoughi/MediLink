@@ -1,0 +1,22 @@
+package com.medilink.forum.integration;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import java.util.UUID;
+
+/**
+ * Enveloppe des messages publiés par event-volunteer-service sur "medilink.events"
+ * (clés medilink.event-volunteer.*.*.v1). Seuls les champs utiles au forum sont lus.
+ * Exemple : {"eventId":"…","eventType":"HealthEventPublished","occurredAt":"…","schemaVersion":1,"healthEventId":42}
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record VolunteerDomainEvent(
+        UUID eventId,
+        String eventType,
+        String occurredAt,
+        int schemaVersion,
+        Long healthEventId,
+        Long userId
+) {
+    public static final String HEALTH_EVENT_PUBLISHED = "HealthEventPublished";
+}
