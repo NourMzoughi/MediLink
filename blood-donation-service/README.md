@@ -1,0 +1,72 @@
+# blood-donation-service — Microservice Don de Sang & Campagnes de Santé (MediLink)
+
+Microservice Spring Boot gérant les campagnes de santé (`DON_DE_SANG`, `VACCINATION`, `DEPISTAGE`, etc.), l'enregistrement des dons de sang, la règle d'éligibilité des 56 jours et les statistiques par groupe sanguin.
+
+| Élément | Valeur |
+|---|---|
+| `spring.application.name` | `blood-donation-service` |
+| Port par défaut | `8085` |
+| Base de données | H2 (`jdbc:h2:file:./data/donsangdb`, console `/h2-console`) |
+| Swagger UI | http://localhost:8085/swagger-ui.html |
+| Spring Boot / Java | `3.5.6` / `17` (Spring Cloud `2025.0.0`) |
+
+## Endpoints principaux
+
+### Campagnes (`/api/campagnes`)
+- `GET /api/campagnes` (paramètre optionnel `?type=DON_DE_SANG`) : lister les campagnes
+- `GET /api/campagnes/actives` : campagnes en cours aujourd'hui
+- `GET /api/campagnes/{id}` : détail d'une campagne
+- `POST /api/campagnes` : créer une campagne
+- `PUT /api/campagnes/{id}` : modifier une campagne
+- `PATCH /api/campagnes/{id}/statut?statut=EN_COURS` : changer le statut
+- `DELETE /api/campagnes/{id}` : supprimer une campagne
+- `GET /api/campagnes/{id}/progression` : progression (`donsEffectues / objectifDons`)
+- `GET /api/campagnes/{id}/dons` : dons enregistrés dans la campagne
+- `POST /api/campagnes/{id}/dons` : enregistrer un don dans la campagne
+
+### Dons (`/api/dons`)
+- `GET /api/dons` : lister tous les dons
+- `GET /api/dons/{id}` : détail d'un don
+- `GET /api/dons/donneur/{donneurId}` : historique des dons d'un donneur
+- `GET /api/dons/donneur/{donneurId}/eligibilite` : vérifier le délai de 56 jours
+- `GET /api/dons/statistiques` : nombre de dons effectués par groupe sanguin
+- `PATCH /api/dons/{id}/statut?statut=ANNULE` : changer le statut d'un don
+- `DELETE /api/dons/{id}` : supprimer un don
+
+## Règles métier & Communication synchrone (S6)
+
+- Un don ne peut être enregistré que dans une campagne de type `DON_DE_SANG` non `TERMINEE` et non `ANNULEE`.
+- Un donneur doit respecter un délai minimum de **56 jours** depuis son dernier don `EFFECTUE`.
+- **OpenFeign (S6)** : avant d'enregistrer un don, `MedicalRecordValidationService` appelle `medical-record-service` (`GET /api/medical-records/patient/{donneurId}`) pour vérifier que le groupe sanguin déclaré correspond au dossier médical.
+  - Désactivé par défaut (`MEDICAL_RECORD_VALIDATION_ENABLED=false`) pour permettre le démarrage autonome ; passer à `true` lorsque `medical-record-service` est lancé.
+
+## Variables d'environnement
+
+| Variable | Défaut | Effet |
+|---|---|---|
+| `SERVER_PORT` | `8085` | Port HTTP du microservice |
+| `EUREKA_ENABLED` | `false` | Active l'enregistrement auprès d'Eureka |
+| `EUREKA_URL` | `http://localhost:8761/eureka/` | URL du serveur Eureka |
+| `CONFIG_IMPORT` | `optional:configserver:http://localhost:8888` | URL du Config Server |
+| `MEDICAL_RECORD_VALIDATION_ENABLED` | `false` | Active la vérification synchrone OpenFeign vers `medical-record-service` |
+| `MEDICAL_RECORD_SERVICE_URL` | *(vide)* | URL directe optionnelle (vide = résolution via Eureka) |
+| `SEED_DATA` | `true` | Insère des campagnes et dons de démonstration au premier démarrage |
+
+## Lancer le service
+
+**En autonome :**
+```bash
+./mvnw spring-boot:run
+```
+
+**Avec l'infrastructure MediLink (Eureka + Config Server + API Gateway) :**
+1. Démarrer `eureka-server` (`8761`)
+2. Démarrer `config-server` (`8888`)
+3. Démarrer `blood-donation-service` avec `EUREKA_ENABLED=true` (`8085`)
+4. Démarrer `api-gateway` (`8080`)
+5. Tester via la Gateway : `http://localhost:8080/api/campagnes` et `http://localhost:8080/api/dons`
+
+**Lancer les tests :**
+```bash
+./mvnw test
+```
