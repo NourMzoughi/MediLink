@@ -70,3 +70,21 @@ Microservice Spring Boot gérant les campagnes de santé (`DON_DE_SANG`, `VACCIN
 ```bash
 ./mvnw test
 ```
+
+## Import de collectes MediLink
+
+La queue durable `medilink.blood-donation.events.v1` reçoit la clé
+`medilink.event-volunteer.health-event.published.v1` de l’exchange topic `medilink.events`.
+Charger `RABBITMQ_USER` et `RABBITMQ_PASSWORD` depuis l’environnement local.
+Le listener insère l’UUID en inbox et crée dans la même transaction la campagne
+DON_DE_SANG lorsque le type source vaut BLOOD_DONATION. Deux contraintes uniques
+protègent l’UUID et le numéro de l’événement. Une livraison concurrente en conflit
+est retentée après rollback. L’acquittement suit le commit. Après trois essais, le
+broker route le message vers `medilink.blood-donation.events.v1.dlq` via
+`medilink.blood-donation.dlx`. Les descriptions importées sont limitées à 1000
+caractères. Le lieu de secours est la ville. Les dates conservent leur jour local.
+L’objectif de dons reste nul. Les campagnes manuelles conservent une source nulle.
+
+Les anciens messages v1 sans détail de publication sont orientés en DLQ pour
+réconciliation. La politique d’annulation des campagnes déjà ouvertes aux dons
+reste à convenir avec l’équipe Blood Donation.
