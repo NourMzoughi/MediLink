@@ -28,18 +28,22 @@ public class EventOutbox {
 
     public void enqueue(DomainEventType type, HealthEvent event) {
         persist(new DomainEvent(UUID.randomUUID(), type, Instant.now(), 1,
-                event.getId(), null, null, null, null));
+                event.getId(), null, null, null, null,
+                type == DomainEventType.HealthEventPublished ? new DomainEvent.PublishedHealthEvent(
+                        event.getType().name(), event.getTitle(), event.getDescription(), event.getCity(),
+                        event.getLocation(), event.getStartDate(), event.getEndDate(), event.getCapacity(),
+                        event.getOrganizerId()) : null));
     }
 
     public void enqueue(DomainEventType type, EventRegistration registration) {
         persist(new DomainEvent(UUID.randomUUID(), type, Instant.now(), 1,
-                registration.getEvent().getId(), registration.getId(), null, null, registration.getUserId()));
+                registration.getEvent().getId(), registration.getId(), null, null, registration.getUserId(), null));
     }
 
     public void enqueue(DomainEventType type, VolunteerApplication application) {
         persist(new DomainEvent(UUID.randomUUID(), type, Instant.now(), 1,
                 application.getMission().getEvent().getId(), null, application.getMission().getId(),
-                application.getId(), application.getUserId()));
+                application.getId(), application.getUserId(), null));
     }
 
     private void persist(DomainEvent event) {

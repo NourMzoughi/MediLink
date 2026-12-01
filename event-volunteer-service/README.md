@@ -84,8 +84,8 @@ npx --yes newman@6.2.3 run docs/postman/MediLink.postman_collection.json -e docs
 
 | Interface locale | Adresse |
 |---|---|
-| Swagger UI | <http://localhost:8085/swagger-ui/index.html> |
-| OpenAPI | <http://localhost:8085/v3/api-docs> |
+| Swagger UI | <http://localhost:8087/swagger-ui/index.html> |
+| OpenAPI | <http://localhost:8087/v3/api-docs> |
 | Eureka | <http://localhost:8761> |
 | RabbitMQ Management | <http://localhost:15672> |
 
@@ -99,13 +99,7 @@ Spring charge `DemoEventConsumer` et son `@RabbitListener` quand le profil `mess
 
 Dans IntelliJ, renseigner `messaging-demo` dans **Active profiles** ou ajouter `--spring.profiles.active=messaging-demo` aux arguments de la configuration locale. Charger aussi les variables de l’étape 4, dont `EVENT_DB_URL` vers `healthevent_demo` et les identifiants RabbitMQ. Réserver ce profil à la démonstration et aux tests locaux.
 
-Si une autre instance occupe déjà 8085, conserver cette instance et démarrer la démonstration sur 8086. Exécuter les affectations de variables de l’étape 4 dans le terminal de démonstration, puis utiliser le JAR de `clean package`.
-
-```powershell
-java -jar target/event-volunteer-service-0.0.1-SNAPSHOT.jar --server.port=8086 --spring.profiles.active=messaging-demo --logging.file.name=target/messaging-demo-8086.log
-```
-
-Ouvrir <http://localhost:8086/swagger-ui/index.html> ou régler `baseUrl` sur `http://localhost:8086` dans Postman. Vérifier que `Consumers` vaut au moins 1 sur `medilink.event-volunteer.demo.v1`. Après une publication, chercher le même UUID dans les lignes `RabbitMQ publication confirmée` et `RabbitMQ événement reçu` de `target/messaging-demo-8086.log`. Le compteur `Ack` du canal consommateur augmente après le traitement. Une queue vide peut afficher `idle` avec un consommateur connecté.
+Utiliser une seule instance Event & Volunteer sur 8087. Pour la démonstration isolée, démarrer cette instance avec le profil `messaging-demo`. Pour l’intégration Blood Donation, démarrer sans ce profil. [Contrat RabbitMQ](docs/messaging-contract.md)
 
 ## API REST
 
@@ -204,7 +198,7 @@ L’exchange durable `medilink.events` utilise des clés `medilink.event-volunte
 | `VolunteerApplicationRejected` | `volunteer-application.rejected` | `healthEventId`, `missionId`, `applicationId`, `userId` |
 | `VolunteerApplicationCancelled` | `volunteer-application.cancelled` | `healthEventId`, `missionId`, `applicationId`, `userId` |
 
-Chaque message contient `eventId` (UUID), `eventType`, `occurredAt` (UTC ISO 8601), `schemaVersion` (1) et les identifiants utiles. Une publication peut être répétée si le processus s’arrête après la confirmation RabbitMQ et avant le commit du relais. Les consommateurs dédupliquent par UUID. Les reprises ne garantissent pas l’ordre de livraison.
+HealthEventPublished inclut aussi les données de publication décrites dans le [contrat](docs/messaging-contract.md). Chaque message contient `eventId` (UUID), `eventType`, `occurredAt` (UTC ISO 8601), `schemaVersion` (1) et les identifiants utiles. Une publication peut être répétée si le processus s’arrête après la confirmation RabbitMQ et avant le commit du relais. Les consommateurs dédupliquent par UUID. Les reprises ne garantissent pas l’ordre de livraison.
 
 Le relais vérifie à la fois la confirmation du broker et l’absence de retour `mandatory`. Après dix échecs, la ligne et sa charge utile restent en base pour intervention. Hors démonstration, un consommateur doit déclarer sa propre liaison compatible. Pour reprendre un UUID après résolution de l’incident, remettre `attempts` à zéro et `next_attempt_at` à `now()` sur sa ligne encore non publiée. `MEDILINK_OUTBOX_ENABLED=false` suspend le relais et conserve l’écriture transactionnelle.
 

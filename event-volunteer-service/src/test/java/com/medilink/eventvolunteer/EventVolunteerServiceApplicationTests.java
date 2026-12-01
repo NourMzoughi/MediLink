@@ -291,7 +291,7 @@ class EventVolunteerServiceApplicationTests {
         assertThat(envelope.path("schemaVersion").asInt()).isEqualTo(1);
         assertThat(envelope.path("healthEventId").asLong()).isEqualTo(event);
         assertThat(envelope.path("occurredAt").isString()).isTrue();
-        assertThat(envelope.size()).isEqualTo(5);
+        assertThat(envelope.path("healthEvent").path("type").asString()).isEqualTo("AWARENESS");
         send(payload, id);
         verify(consumer, timeout(5000).times(2))
                 .receive(argThat(delivery -> id.toString().equals(delivery.getMessageProperties().getMessageId())));
