@@ -211,4 +211,4 @@ Le relais vérifie à la fois la confirmation du broker et l’absence de retour
 
 Les tests Testcontainers démarrent une base PostgreSQL et un broker RabbitMQ dédiés. Sans Docker, les tests MockMvc/Mockito isolés restent exécutables et la suite Testcontainers est signalée comme ignorée. Le [rapport de validation](docs/TEST_REPORT.md) donne les résultats observés.
 
-Le contrat Utilisateur reste à valider avec son équipe. Le consommateur de démonstration journalise les messages. L’intégration Notification, les règles de rétention pour l’outbox et l’inbox et la supervision du relais restent à préparer avant déploiement. La Gateway et Keycloak relèvent des étapes suivantes.
+Le contrat Utilisateur reste à valider avec son équipe. Le consommateur de démonstration journalise les messages. L’intégration Notification, les règles de rétention pour l’outbox et l’inbox et la supervision du relais restent à préparer avant déploiement. La Gateway commune expose ces routes sur 9000. Keycloak reste une étape ultérieure. [Validation interservices](../docs/EVENT_BLOOD_INTEGRATION_REPORT.md)

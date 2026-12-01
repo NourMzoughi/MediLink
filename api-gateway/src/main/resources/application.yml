@@ -1,5 +1,6 @@
 server:
-  port: ${SERVER_PORT:8080}
+  address: ${SERVER_BIND_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:9000}
 
 spring:
   application:
@@ -12,15 +13,22 @@ spring:
         webflux:
           discovery:
             locator:
-              enabled: true
+              enabled: false
               lower-case-service-id: true
           globalcors:
             cors-configurations:
               '[/**]':
-                allowedOrigins: "*"
-                allowedMethods: "*"
+                allowedOrigins: ["http://localhost:4200", "http://127.0.0.1:4200"]
+                allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
                 allowedHeaders: "*"
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 5s
           routes:
+            - id: event-volunteer
+              uri: lb://event-volunteer-service
+              predicates:
+                - Path=/api/events/**,/api/registrations/**,/api/missions/**,/api/applications/**
             - id: blood-donation-dons
               uri: lb://blood-donation-service
               predicates:
@@ -56,4 +64,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info
+
+logging:
+  level:
+    org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: DEBUG
