@@ -1,0 +1,6 @@
+# Configuration centralisée servie par Config Server pour api-gateway
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
