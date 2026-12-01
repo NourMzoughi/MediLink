@@ -21,6 +21,11 @@ public class CampagneSante {
     @NotBlank(message = "Le titre est obligatoire")
     private String titre;
 
+    @Column(unique = true)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private Long sourceEventId;
+
+    @Column(length = 1000)
     @Size(max = 1000)
     private String description;
 

@@ -1,4 +1,11 @@
 spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+  cloud:
+    config:
+      enabled: false
   config:
     import: ""
   datasource:

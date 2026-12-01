@@ -5,6 +5,24 @@ spring:
   application:
     name: blood-donation-service
 
+  sql:
+    init:
+      mode: always
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:}
+    password: ${RABBITMQ_PASSWORD:}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 300ms
+          multiplier: 2
+
   # Config Server (optionnel : le service démarre même si le Config Server est éteint)
   config:
     import: ${CONFIG_IMPORT:optional:configserver:http://localhost:8888}
