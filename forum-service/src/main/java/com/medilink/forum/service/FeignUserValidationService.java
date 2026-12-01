@@ -1,6 +1,7 @@
 package com.medilink.forum.service;
 
 import com.medilink.forum.client.UserClient;
+import com.medilink.forum.dto.UserSummary;
 import com.medilink.forum.exception.BusinessRuleException;
 import com.medilink.forum.exception.ExternalServiceException;
 import feign.FeignException;
@@ -20,8 +21,9 @@ public class FeignUserValidationService implements UserValidationService {
 
     @Override
     public void assertUserExists(Long userId) {
+        UserSummary user;
         try {
-            userClient.getUserById(userId);
+            user = userClient.getUserById(userId);
         } catch (FeignException.NotFound ex) {
             throw new BusinessRuleException("Utilisateur " + userId + " inexistant dans user-service");
         } catch (FeignException ex) {
@@ -29,6 +31,9 @@ public class FeignUserValidationService implements UserValidationService {
         } catch (RuntimeException ex) {
             // ex. aucune instance "user-service" enregistrée dans Eureka
             throw new ExternalServiceException("user-service injoignable : " + ex.getMessage(), ex);
+        }
+        if (user != null && Boolean.FALSE.equals(user.active())) {
+            throw new BusinessRuleException("Utilisateur " + userId + " inactif : action impossible");
         }
     }
 }
