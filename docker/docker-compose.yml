@@ -1,0 +1,62 @@
+# MediLink - shared infrastructure + MS5 (medical-record-service)
+# 1) build the jars:  mvn clean package -DskipTests  (in eureka-server, api-gateway, medical-record-service)
+# 2) from this folder: docker compose up -d --build
+#    or only the broker for local dev: docker compose up -d rabbitmq
+# Note: if a local PostgreSQL already uses 5432, the postgres container is exposed on 5433 instead.
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: medilink-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # UI: http://localhost:15672 (guest / guest)
+
+  postgres-medical:
+    image: postgres:16
+    container_name: medilink-postgres-medical
+    environment:
+      POSTGRES_DB: medilink_medical_records
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  eureka-server:
+    build: ../eureka-server
+    container_name: medilink-eureka
+    ports:
+      - "8761:8761"
+
+  medical-record-service:
+    build: ../medical-record-service
+    container_name: medilink-medical-record
+    depends_on: [postgres-medical, rabbitmq, eureka-server]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-medical:5432/medilink_medical_records
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      # The key packaged from application-local.yml is used by default. To pass it from docker/.env instead
+      # (git-ignored), uncomment the next line (GROQ_APIKEY maps to groq.api-key):
+      # GROQ_APIKEY: ${GROQ_API_KEY}
+    ports:
+      - "8086:8086"
+    volumes:
+      - medical-uploads:/app/uploads
+    restart: on-failure
+
+  api-gateway:
+    build: ../api-gateway
+    container_name: medilink-gateway
+    depends_on: [eureka-server]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres-data:
+  medical-uploads:

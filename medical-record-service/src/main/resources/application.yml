@@ -1,0 +1,78 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: medical-record-service
+  config:
+    # Secrets (Groq API key) live in application-local.yml, which is git-ignored.
+    # Copy application-local.yml.example -> application-local.yml and fill it in.
+    import: optional:classpath:application-local.yml
+  # PostgreSQL. The database is created automatically at startup if it does not exist
+  # (see config/PostgresDatabaseCreator). Put your own password in application-local.yml.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/medilink_medical_records
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+app:
+  storage:
+    upload-dir: uploads
+  cors:
+    allowed-origins: http://localhost:4200
+  messaging:
+    exchange: medilink.events
+    consultation-completed-queue: medical-record.consultation-completed
+  remote:
+    # reject patientId/doctorId/consultationId that the other services report as missing (404)
+    validate-references: true
+  seed:
+    enabled: true
+
+groq:
+  api-key: ${GROQ_API_KEY:}
+  base-url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

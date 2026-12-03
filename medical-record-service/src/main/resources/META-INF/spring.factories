@@ -1,0 +1,2 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+tn.esprit.medilink.medicalrecord.config.PostgresDatabaseCreator

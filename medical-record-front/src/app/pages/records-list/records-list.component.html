@@ -1,0 +1,140 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0">Medical records</h1>
+    <small class="text-muted">Fictitious data · search, filter and sort update the table instantly</small>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-danger" (click)="export('pdf')" [disabled]="exporting !== null">
+      @if (exporting === 'pdf') { <span class="spinner-border spinner-border-sm me-1"></span> }
+      @else { <i class="bi bi-file-earmark-pdf me-1"></i> }
+      Export PDF
+    </button>
+    <button class="btn btn-outline-success" (click)="export('excel')" [disabled]="exporting !== null">
+      @if (exporting === 'excel') { <span class="spinner-border spinner-border-sm me-1"></span> }
+      @else { <i class="bi bi-file-earmark-excel me-1"></i> }
+      Export Excel
+    </button>
+    <a class="btn btn-primary" routerLink="/records/new"><i class="bi bi-plus-lg me-1"></i>New record</a>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-lg-5">
+        <label class="form-label small text-muted mb-1" for="search">Search</label>
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input id="search" class="form-control" type="search" autocomplete="off"
+                 placeholder="Record id, patient id, condition, file name, note…"
+                 [(ngModel)]="searchText" (ngModelChange)="onSearch($event)">
+          @if (loading) { <span class="input-group-text bg-white"><span class="spinner-border spinner-border-sm text-primary"></span></span> }
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small text-muted mb-1" for="status">Status</label>
+        <select id="status" class="form-select" [(ngModel)]="query.status" (ngModelChange)="onFilterChange()">
+          <option value="">All</option>
+          @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small text-muted mb-1" for="from">Created from</label>
+        <input id="from" type="date" class="form-control" [(ngModel)]="query.from" (ngModelChange)="onFilterChange()">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small text-muted mb-1" for="to">Created to</label>
+        <input id="to" type="date" class="form-control" [(ngModel)]="query.to" (ngModelChange)="onFilterChange()">
+      </div>
+      <div class="col-6 col-lg-1">
+        <button class="btn btn-light w-100" (click)="clearFilters()" title="Clear filters">
+          <i class="bi bi-x-circle"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@if (error) { <div class="alert alert-danger py-2">{{ error }}</div> }
+@if (toast) { <div class="alert alert-success py-2">{{ toast }}</div> }
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="sortable" (click)="sort('id')"># <i class="bi" [class]="sortIcon(query, 'id')"></i></th>
+          <th class="sortable" (click)="sort('patientId')">Patient <i class="bi" [class]="sortIcon(query, 'patientId')"></i></th>
+          <th class="sortable" (click)="sort('status')">Status <i class="bi" [class]="sortIcon(query, 'status')"></i></th>
+          <th class="sortable" (click)="sort('createdAt')">Created <i class="bi" [class]="sortIcon(query, 'createdAt')"></i></th>
+          <th class="sortable" (click)="sort('updatedAt')">Updated <i class="bi" [class]="sortIcon(query, 'updatedAt')"></i></th>
+          <th class="text-center">History</th>
+          <th class="text-center">Documents</th>
+          <th class="text-center">Notes</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of result?.content ?? []; track r.id) {
+          <tr>
+            <td class="fw-semibold">#{{ r.id }}</td>
+            <td><i class="bi bi-person me-1 text-muted"></i>Patient #{{ r.patientId }}</td>
+            <td>
+              <select class="form-select form-select-sm w-auto border-0 fw-semibold status-{{ r.status }}"
+                      [ngModel]="r.status" (ngModelChange)="changeStatus(r, $event)">
+                @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+              </select>
+            </td>
+            <td>{{ r.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+            <td>{{ r.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+            <td class="text-center"><span class="badge text-bg-info">{{ r.historyCount }}</span></td>
+            <td class="text-center"><span class="badge text-bg-secondary">{{ r.documentCount }}</span></td>
+            <td class="text-center"><span class="badge text-bg-warning">{{ r.noteCount }}</span></td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" [routerLink]="['/records', r.id]" title="Open">
+                <i class="bi bi-eye"></i></a>
+              <a class="btn btn-sm btn-outline-secondary ms-1" [routerLink]="['/records', r.id, 'edit']" title="Edit">
+                <i class="bi bi-pencil"></i></a>
+              <button class="btn btn-sm btn-outline-danger ms-1" (click)="remove(r)" title="Delete">
+                <i class="bi bi-trash"></i></button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="9" class="text-center text-muted py-5">
+            @if (loading) { Loading… } @else { No record matches your search. }
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (result && result.totalElements > 0) {
+    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <small class="text-muted">
+        {{ result.page * result.size + 1 }}–{{ result.page * result.size + result.content.length }}
+        of {{ result.totalElements }} records
+      </small>
+      <div class="d-flex align-items-center gap-2">
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="query.size" (ngModelChange)="onFilterChange()">
+          <option [ngValue]="5">5</option>
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="25">25</option>
+          <option [ngValue]="50">50</option>
+        </select>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item" [class.disabled]="query.page === 0">
+            <button class="page-link" (click)="goTo(query.page - 1)">‹</button>
+          </li>
+          @for (p of pages(); track p) {
+            <li class="page-item" [class.active]="p === query.page">
+              <button class="page-link" (click)="goTo(p)">{{ p + 1 }}</button>
+            </li>
+          }
+          <li class="page-item" [class.disabled]="query.page >= result.totalPages - 1">
+            <button class="page-link" (click)="goTo(query.page + 1)">›</button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  }
+</div>

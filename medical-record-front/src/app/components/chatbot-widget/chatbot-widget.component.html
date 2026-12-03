@@ -1,0 +1,51 @@
+@if (!open) {
+  <button class="chat-fab btn btn-primary rounded-circle shadow" (click)="open = true" title="MediLink assistant">
+    <i class="bi bi-robot fs-4"></i>
+  </button>
+} @else {
+  <div class="chat-panel card shadow-lg">
+    <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between">
+      <span><i class="bi bi-robot me-2"></i>MediLink Assistant <small class="opacity-75">· Groq</small></span>
+      <span>
+        <button class="btn btn-sm btn-link text-white p-0 me-2" (click)="reset()" title="New conversation">
+          <i class="bi bi-arrow-counterclockwise"></i></button>
+        <button class="btn btn-sm btn-link text-white p-0" (click)="open = false" title="Close">
+          <i class="bi bi-x-lg"></i></button>
+      </span>
+    </div>
+
+    <div class="chat-body" #scroller>
+      @for (m of messages; track $index) {
+        <div class="d-flex mb-2" [class.justify-content-end]="m.role === 'user'">
+          <div class="bubble" [class.user]="m.role === 'user'" [class.error]="m.error">
+            {{ m.content }}
+            @if (m.tools?.length) {
+              <div class="tools"><i class="bi bi-database me-1"></i>looked up: {{ uniqueTools(m.tools) }}</div>
+            }
+          </div>
+        </div>
+      }
+      @if (sending) {
+        <div class="d-flex mb-2">
+          <div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>
+        </div>
+      }
+      @if (messages.length === 1) {
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          @for (s of suggestions; track s) {
+            <button class="btn btn-sm btn-outline-primary rounded-pill" (click)="send(s)">{{ s }}</button>
+          }
+        </div>
+      }
+    </div>
+
+    <form class="card-footer bg-white d-flex gap-2" (ngSubmit)="send()">
+      <input class="form-control" name="message" [(ngModel)]="input" autocomplete="off"
+             placeholder="Ask about records, history, documents…" [disabled]="sending" maxlength="2000">
+      <button class="btn btn-primary" type="submit" [disabled]="sending || !input.trim()">
+        <i class="bi bi-send"></i>
+      </button>
+    </form>
+    <div class="px-3 pb-2 bg-white small text-muted">Fictitious data · not medical advice</div>
+  </div>
+}

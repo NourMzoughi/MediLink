@@ -1,0 +1,93 @@
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-0">Statistics</h1>
+    <small class="text-muted">Computed live from records, history, documents and notes</small>
+  </div>
+  <button class="btn btn-outline-primary" (click)="load()"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+</div>
+
+@if (error) { <div class="alert alert-danger py-2">{{ error }}</div> }
+
+@if (stats; as s) {
+  <div class="row g-3 mb-3">
+    @for (k of [
+      { label: 'Medical records', value: s.totalRecords, icon: 'bi-folder2-open', color: 'primary' },
+      { label: 'Patients', value: s.distinctPatients, icon: 'bi-people', color: 'success' },
+      { label: 'Antecedents', value: s.totalHistories, icon: 'bi-clipboard2-pulse', color: 'info' },
+      { label: 'Documents', value: s.totalDocuments, icon: 'bi-file-earmark-medical', color: 'secondary' },
+      { label: 'Doctor notes', value: s.totalNotes, icon: 'bi-journal-medical', color: 'warning' }
+    ]; track k.label) {
+      <div class="col-6 col-md-4 col-xl">
+        <div class="card h-100">
+          <div class="card-body d-flex align-items-center gap-3">
+            <div class="rounded-3 p-3 bg-{{ k.color }}-subtle text-{{ k.color }}-emphasis"><i class="bi fs-4" [class]="k.icon"></i></div>
+            <div>
+              <div class="kpi-value">{{ k.value }}</div>
+              <small class="text-muted">{{ k.label }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Records by status</h2>
+          <div style="height: 260px">
+            @if (statusChart) { <canvas baseChart type="doughnut" [data]="statusChart" [options]="doughnutOptions"></canvas> }
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Records created per month</h2>
+          <div style="height: 260px">
+            @if (monthChart) { <canvas baseChart type="line" [data]="monthChart" [options]="lineOptions"></canvas> }
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Top 5 conditions in medical history</h2>
+          <div style="height: 260px">
+            @if (conditionChart) { <canvas baseChart type="bar" [data]="conditionChart" [options]="horizontalBarOptions"></canvas> }
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Documents by type</h2>
+          <div style="height: 260px">
+            @if (typeChart) { <canvas baseChart type="pie" [data]="typeChart" [options]="pieOptions"></canvas> }
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Notes per doctor</h2>
+          <div style="height: 200px">
+            @if (doctorChart) { <canvas baseChart type="bar" [data]="doctorChart" [options]="barOptions"></canvas> }
+          </div>
+          <hr>
+          <div class="d-flex justify-content-between small">
+            <span class="text-muted">Avg. antecedents / record</span>
+            <span class="fw-semibold">{{ s.averageHistoriesPerRecord | number: '1.0-2' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+} @else if (!error) {
+  <div class="text-center text-muted py-5"><span class="spinner-border"></span></div>
+}

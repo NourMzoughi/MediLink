@@ -37,3 +37,9 @@
 
 # Windows
 Thumbs.db
+# Uploaded medical documents (runtime data)
+**/uploads/
+
+# Angular
+**/.angular/
+**/dist/
