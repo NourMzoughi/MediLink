@@ -6,6 +6,234 @@
   },
   "item": [
     {
+      "name": "Créer le profil fictif organizerId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"organizerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer le profil fictif userId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"userId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer le profil fictif secondId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"secondId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer le profil fictif thirdId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"thirdId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer le profil fictif fourthId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"fourthId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer le profil fictif inactiveId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"INACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"INACTIVE\"); });",
+              "pm.environment.set(\"inactiveId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Créer un événement DRAFT",
       "request": {
         "method": "POST",
@@ -193,7 +421,7 @@
         "url": "{{baseUrl}}/api/events",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"MediLink fictif {{demoRun}}\",\n  \"city\": \"Tunis\",\n  \"type\": \"AWARENESS\",\n  \"startDate\": \"{{eventStart}}\",\n  \"endDate\": \"{{eventEnd}}\",\n  \"capacity\": 1,\n  \"organizerId\": 1099\n}",
+          "raw": "{\n  \"title\": \"MediLink fictif {{demoRun}}\",\n  \"city\": \"Tunis\",\n  \"type\": \"AWARENESS\",\n  \"startDate\": \"{{eventStart}}\",\n  \"endDate\": \"{{eventEnd}}\",\n  \"capacity\": 1,\n  \"organizerId\": {{inactiveId}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -684,7 +912,7 @@
         "url": "{{baseUrl}}/api/registrations",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"eventId\": {{eventId}},\n  \"userId\": 1002\n}",
+          "raw": "{\n  \"eventId\": {{eventId}},\n  \"userId\": {{secondId}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -920,7 +1148,7 @@
         "url": "{{baseUrl}}/api/applications",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": 1002\n}",
+          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": {{secondId}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -1007,7 +1235,7 @@
         "url": "{{baseUrl}}/api/applications",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": 1003\n}",
+          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": {{thirdId}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -1193,7 +1421,7 @@
         "url": "{{baseUrl}}/api/applications",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": 1004\n}",
+          "raw": "{\n  \"missionId\": {{missionId}},\n  \"userId\": {{fourthId}}\n}",
           "options": {
             "raw": {
               "language": "json"

@@ -16,5 +16,10 @@ public record DomainEvent(
         Long registrationId,
         Long missionId,
         Long applicationId,
-        Long userId) {
+        Long userId,
+        PublishedHealthEvent healthEvent) {
+
+    public record PublishedHealthEvent(String type, String title, String description, String city,
+            String location, java.time.LocalDateTime startDate, java.time.LocalDateTime endDate,
+            Integer capacity, Long organizerId) {}
 }

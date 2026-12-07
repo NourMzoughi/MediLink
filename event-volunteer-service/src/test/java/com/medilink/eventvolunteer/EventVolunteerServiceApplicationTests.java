@@ -84,13 +84,16 @@ class EventVolunteerServiceApplicationTests {
                 int status = switch (id) {
                     case "404" -> 404;
                     case "503" -> 503;
+                    case "403" -> 403;
                     default -> 200;
                 };
                 String body = switch (id) {
                     case "502" -> "{";
+                    case "410" -> "{\"id\":410,\"status\":\"SUSPENDED\"}";
+                    case "411" -> "{\"id\":411,\"status\":\"UNKNOWN\"}";
                     case "501" -> "{\"id\":501}";
-                    case "500" -> "{\"id\":123,\"active\":true}";
-                    default -> "{\"id\":" + id + ",\"active\":" + !id.equals("409") + "}";
+                    case "500" -> "{\"id\":123,\"status\":\"ACTIVE\"}";
+                    default -> "{\"id\":" + id + ",\"status\":\"" + (id.equals("409") ? "INACTIVE" : "ACTIVE") + "\"}";
                 };
                 byte[] payload = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -155,6 +158,9 @@ class EventVolunteerServiceApplicationTests {
         for (var check : List.of(
                 new UserCheck(404, 404, "USER_NOT_FOUND"),
                 new UserCheck(409, 409, "USER_INACTIVE"),
+                new UserCheck(410, 409, "USER_INACTIVE"),
+                new UserCheck(411, 502, "USER_SERVICE_INVALID_RESPONSE"),
+                new UserCheck(403, 502, "USER_SERVICE_INVALID_RESPONSE"),
                 new UserCheck(500, 502, "USER_SERVICE_INVALID_RESPONSE"),
                 new UserCheck(501, 502, "USER_SERVICE_INVALID_RESPONSE"),
                 new UserCheck(502, 502, "USER_SERVICE_INVALID_RESPONSE"),
@@ -291,7 +297,7 @@ class EventVolunteerServiceApplicationTests {
         assertThat(envelope.path("schemaVersion").asInt()).isEqualTo(1);
         assertThat(envelope.path("healthEventId").asLong()).isEqualTo(event);
         assertThat(envelope.path("occurredAt").isString()).isTrue();
-        assertThat(envelope.size()).isEqualTo(5);
+        assertThat(envelope.path("healthEvent").path("type").asString()).isEqualTo("AWARENESS");
         send(payload, id);
         verify(consumer, timeout(5000).times(2))
                 .receive(argThat(delivery -> id.toString().equals(delivery.getMessageProperties().getMessageId())));
