@@ -11,6 +11,44 @@
   ],
   "item": [
     {
+      "name": "Créer le profil fictif organizerId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"organizerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Créer une collecte",
       "request": {
         "method": "POST",
@@ -23,7 +61,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Collecte fictive Newman\",\n  \"type\": \"BLOOD_DONATION\",\n  \"city\": \"Tunis\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"capacity\": 10,\n  \"organizerId\": 1001\n}"
+          "raw": "{\n  \"title\": \"Collecte fictive Newman\",\n  \"type\": \"BLOOD_DONATION\",\n  \"city\": \"Tunis\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"capacity\": 10,\n  \"organizerId\": {{organizerId}}\n}"
         }
       },
       "event": [

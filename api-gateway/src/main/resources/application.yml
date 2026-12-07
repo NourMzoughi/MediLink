@@ -44,7 +44,7 @@ spring:
             - id: user-service
               uri: lb://user-service
               predicates:
-                - Path=/api/users/**
+                - Path=/api/users/**,/api/patients/**,/api/doctors/**,/api/volunteers/**
             - id: medical-record-service
               uri: lb://medical-record-service
               predicates:
