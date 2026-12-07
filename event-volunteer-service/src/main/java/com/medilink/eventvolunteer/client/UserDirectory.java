@@ -38,10 +38,10 @@ public class UserDirectory {
             }
             throw invalidResponse();
         }
-        if (user == null || user.id() == null || user.id() != id || user.active() == null) {
+        if (user == null || user.id() == null || user.id() != id || user.status() == null) {
             throw invalidResponse();
         }
-        if (!user.active()) {
+        if (user.status() != UserSummary.Status.ACTIVE) {
             throw new UserDirectoryException(HttpStatus.CONFLICT, "USER_INACTIVE", "Utilisateur inactif");
         }
     }
