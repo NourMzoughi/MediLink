@@ -48,6 +48,9 @@ spring:
           medical-record-service:
             connect-timeout: 3000
             read-timeout: 3000
+          user-service:
+            connect-timeout: 3000
+            read-timeout: 3000
 
 # Eureka : mettre EUREKA_ENABLED=true quand le serveur Eureka du groupe tourne
 eureka:
@@ -64,6 +67,12 @@ eureka:
 blood-donation:
   seed-data: ${SEED_DATA:true}
   clients:
+    user-service:
+      # true = vérifier via OpenFeign que le donneur existe et est ACTIVE dans user-service
+      validation-enabled: ${USER_VALIDATION_ENABLED:false}
+      # vide = résolution via Eureka (lb://user-service) ; sinon URL directe
+      url: ${USER_SERVICE_URL:}
+      path: ${USER_SERVICE_PATH:/api/users}
     medical-record-service:
       # true = vérifier le groupe sanguin du donneur via OpenFeign sur medical-record-service
       validation-enabled: ${MEDICAL_RECORD_VALIDATION_ENABLED:false}

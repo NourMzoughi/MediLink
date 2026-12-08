@@ -40,6 +40,12 @@ Microservice Spring Boot gérant les campagnes de santé (`DON_DE_SANG`, `VACCIN
 - **OpenFeign (S6)** : avant d'enregistrer un don, `MedicalRecordValidationService` appelle `medical-record-service` (`GET /api/medical-records/patient/{donneurId}`) pour vérifier que le groupe sanguin déclaré correspond au dossier médical.
   - Désactivé par défaut (`MEDICAL_RECORD_VALIDATION_ENABLED=false`) pour permettre le démarrage autonome ; passer à `true` lorsque `medical-record-service` est lancé.
 
+## Communication synchrone avec user-service (OpenFeign)
+
+- Avant d'enregistrer un don, `UserValidationService` appelle `user-service` (`GET /api/users/{donneurId}`).
+- Donneur introuvable (404) ou compte non `ACTIVE` → **400** ; `user-service` éteint ou en erreur → **503**.
+- Désactivé par défaut (`USER_VALIDATION_ENABLED=false`) ; passer à `true` lorsque `user-service` est lancé.
+
 ## Variables d'environnement
 
 | Variable | Défaut | Effet |
@@ -48,6 +54,8 @@ Microservice Spring Boot gérant les campagnes de santé (`DON_DE_SANG`, `VACCIN
 | `EUREKA_ENABLED` | `false` | Active l'enregistrement auprès d'Eureka |
 | `EUREKA_URL` | `http://localhost:8761/eureka/` | URL du serveur Eureka |
 | `CONFIG_IMPORT` | `optional:configserver:http://localhost:8888` | URL du Config Server |
+| `USER_VALIDATION_ENABLED` | `false` | Active la vérification synchrone OpenFeign vers `user-service` (donneur existant et `ACTIVE`) |
+| `USER_SERVICE_URL` | *(vide)* | URL directe optionnelle de `user-service` (vide = résolution via Eureka) |
 | `MEDICAL_RECORD_VALIDATION_ENABLED` | `false` | Active la vérification synchrone OpenFeign vers `medical-record-service` |
 | `MEDICAL_RECORD_SERVICE_URL` | *(vide)* | URL directe optionnelle (vide = résolution via Eureka) |
 | `SEED_DATA` | `true` | Insère des campagnes et dons de démonstration au premier démarrage |

@@ -22,5 +22,7 @@ eureka:
 blood-donation:
   seed-data: false
   clients:
+    user-service:
+      validation-enabled: false
     medical-record-service:
       validation-enabled: false
