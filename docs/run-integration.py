@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": 9000,
-         "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087}
+         "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087,
+         "forum-service": 8084}
 
 
 def ready(url):
@@ -53,12 +54,17 @@ def start_all(env_file):
                                       "-Atc", "SELECT 1 FROM pg_database WHERE datname='healthevent_demo'"])
     if exists.strip() != b"1":
         subprocess.run([*postgres, "createdb", "-U", "healthevent", "healthevent_demo"], check=True)
+    forum_db = subprocess.check_output([*postgres, "psql", "-U", "healthevent", "-d", "postgres",
+                                        "-Atc", "SELECT 1 FROM pg_database WHERE datname='forum_demo'"])
+    if forum_db.strip() != b"1":
+        subprocess.run([*postgres, "createdb", "-U", "healthevent", "forum_demo"], check=True)
     checks = [
         ("eureka-server", 8761, "/eureka/apps"),
         ("config-server", 8888, "/blood-donation-service/default"),
         ("user-service", 8081, "/api/users"),
         ("blood-donation-service", 8085, "/api/campagnes"),
         ("event-volunteer-service", 8087, "/api/events"),
+        ("forum-service", 8084, "/api/forum/categories"),
         ("api-gateway", 9000, "/actuator/health"),
     ]
     for name, port, path in checks:
@@ -91,7 +97,8 @@ def start_all(env_file):
         try:
             instances = registered_users()
             if len(instances) == 1 and instances[0]["status"] == "UP" and int(instances[0]["port"]["$"]) == 8081:
-                if ready("http://127.0.0.1:9000/api/users") and ready("http://127.0.0.1:9000/api/events"):
+                if (ready("http://127.0.0.1:9000/api/users") and ready("http://127.0.0.1:9000/api/events")
+                        and ready("http://127.0.0.1:9000/api/forum/categories")):
                     return 0
         except OSError:
             pass
@@ -119,7 +126,7 @@ def main():
         env["USER_DB_PASSWORD"] = USER_ENV.read_text().strip().split("=", 1)[1]
     if args.service in ("event-volunteer-service", "user-service"):
         env["SPRING_PROFILES_ACTIVE"] = "integration,user-demo"
-    if args.service in ("event-volunteer-service", "blood-donation-service"):
+    if args.service in ("event-volunteer-service", "blood-donation-service", "forum-service"):
         compose = json.loads(subprocess.check_output([
             "docker", "compose", "--env-file", str(args.env_file.resolve()),
             "-f", str(ROOT / "docker/docker-compose.yml"), "config", "--format", "json"
@@ -130,6 +137,12 @@ def main():
         if args.service == "event-volunteer-service":
             env.update(POSTGRES_PASSWORD=compose["postgres"]["environment"]["POSTGRES_PASSWORD"],
                        EVENT_DB_URL="jdbc:postgresql://localhost:5433/healthevent_demo")
+        elif args.service == "forum-service":
+            # base forum_demo dans le PostgreSQL partagé ; OpenFeign vers User réel ; RabbitMQ actif
+            env.update(DB_URL="jdbc:postgresql://localhost:5433/forum_demo", DB_USERNAME="healthevent",
+                       DB_PASSWORD=compose["postgres"]["environment"]["POSTGRES_PASSWORD"],
+                       FORUM_EVENTS_ENABLED="true", USER_VALIDATION_ENABLED="true",
+                       FORUM_HEALTH_EVENTS_ENABLED="true", FORUM_SYSTEM_AUTHOR_ID="1")
         else:
             env.update(DB_URL="jdbc:h2:file:./data/integration/campaigns", DB_USERNAME="sa",
                        DB_PASSWORD="", SPRING_H2_CONSOLE_ENABLED="false", BLOOD_DONATION_SEED_DATA="false")

@@ -5,9 +5,10 @@ spring:
   application:
     name: forum-service
 
-  # Étape 1 : PostgreSQL (valeurs par défaut = conteneur forum-db du docker-compose.yml, port 5433)
+  # Étape 1 : PostgreSQL (défaut = conteneur forum-db du docker-compose.yml autonome, port 5434 ;
+  #           en intégration, run-integration.py fournit DB_URL vers forum_demo sur le PostgreSQL partagé 5433)
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/forum_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/forum_db}
     username: ${DB_USERNAME:medilink}
     password: ${DB_PASSWORD:medilink}
   jpa:

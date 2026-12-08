@@ -19,23 +19,43 @@ class FeignUserValidationServiceTest {
     @Mock UserClient userClient;
     @InjectMocks FeignUserValidationService service;
 
-    @Test
-    void activeUserIsAccepted() {
-        when(userClient.getUserById(10L)).thenReturn(new UserSummary(10L, "Test", "Patient", "t@medilink.tn", "PATIENT", true));
-        assertThatCode(() -> service.assertUserExists(10L)).doesNotThrowAnyException();
+    private static UserSummary user(long id, String status, Boolean active) {
+        return new UserSummary(id, "Test", "Patient", "t@medilink.tn", "PATIENT", status, active);
     }
 
     @Test
-    void userWithoutActiveFieldIsAccepted() {
-        when(userClient.getUserById(11L)).thenReturn(new UserSummary(11L, null, null, null, null, null));
-        assertThatCode(() -> service.assertUserExists(11L)).doesNotThrowAnyException();
+    void activeUserFromRealUserServiceIsAccepted() {
+        when(userClient.getUserById(1L)).thenReturn(user(1L, "ACTIVE", null));
+        assertThatCode(() -> service.assertUserExists(1L)).doesNotThrowAnyException();
     }
 
     @Test
-    void inactiveUserIsRejected() {
-        when(userClient.getUserById(1099L)).thenReturn(new UserSummary(1099L, null, null, null, null, false));
-        assertThatThrownBy(() -> service.assertUserExists(1099L))
+    void inactiveUserFromRealUserServiceIsRejected() {
+        when(userClient.getUserById(4L)).thenReturn(user(4L, "INACTIVE", null));
+        assertThatThrownBy(() -> service.assertUserExists(4L))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("inactif");
+                .hasMessageContaining("INACTIVE");
+    }
+
+    @Test
+    void suspendedUserIsRejected() {
+        when(userClient.getUserById(5L)).thenReturn(user(5L, "SUSPENDED", null));
+        assertThatThrownBy(() -> service.assertUserExists(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("SUSPENDED");
+    }
+
+    @Test
+    void legacyStubWithActiveFlagStillWorks() {
+        when(userClient.getUserById(10L)).thenReturn(user(10L, null, true));
+        assertThatCode(() -> service.assertUserExists(10L)).doesNotThrowAnyException();
+        when(userClient.getUserById(1099L)).thenReturn(user(1099L, null, false));
+        assertThatThrownBy(() -> service.assertUserExists(1099L)).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void userWithoutStatusIsAccepted() {
+        when(userClient.getUserById(11L)).thenReturn(user(11L, null, null));
+        assertThatCode(() -> service.assertUserExists(11L)).doesNotThrowAnyException();
     }
 }

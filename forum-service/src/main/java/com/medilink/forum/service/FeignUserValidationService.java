@@ -32,8 +32,9 @@ public class FeignUserValidationService implements UserValidationService {
             // ex. aucune instance "user-service" enregistrée dans Eureka
             throw new ExternalServiceException("user-service injoignable : " + ex.getMessage(), ex);
         }
-        if (user != null && Boolean.FALSE.equals(user.active())) {
-            throw new BusinessRuleException("Utilisateur " + userId + " inactif : action impossible");
+        if (user != null && !user.estActif()) {
+            String etat = user.status() != null ? user.status() : "INACTIVE";
+            throw new BusinessRuleException("Utilisateur " + userId + " " + etat + " : action impossible");
         }
     }
 }

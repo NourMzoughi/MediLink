@@ -21,7 +21,7 @@ import java.util.Optional;
  * Republie un événement de santé du service Événement & Volontariat sous forme de discussion du forum.
  * <ol>
  *   <li>déduplication par eventId (un message déjà traité est ignoré) ;</li>
- *   <li>lecture du détail de l'événement par OpenFeign (GET /api/events/{id}) ;</li>
+ *   <li>détail de l'événement : photographie « healthEvent » du message, sinon OpenFeign (GET /api/events/{id}) ;</li>
  *   <li>création d'un post « Événement : … » dans la catégorie « Don de sang » ou « Santé générale ».</li>
  * </ol>
  * Si event-volunteer-service ne répond pas, une discussion générique est quand même créée.
@@ -60,7 +60,10 @@ public class HealthEventDiscussionService {
             return Optional.empty();
         }
 
-        HealthEventSummary event = fetchDetails(message.healthEventId());
+        // 1) photographie incluse dans le message (contrat v1 actuel) ; 2) sinon appel OpenFeign
+        HealthEventSummary event = message.healthEvent() != null
+                ? message.healthEvent()
+                : fetchDetails(message.healthEventId());
         ForumProperties.HealthEvents cfg = properties.getIntegration().getHealthEvents();
 
         ForumCategory category = findCategory(event != null && HealthEventSummary.BLOOD_DONATION.equals(event.type())
