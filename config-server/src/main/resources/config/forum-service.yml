@@ -1,0 +1,35 @@
+# Configuration centralisée servie par Config Server pour forum-service
+# (GET http://localhost:8888/forum-service/default).
+# Les valeurs ${VAR:defaut} sont résolues par le forum : une variable d'environnement garde la priorité.
+# Pas de mot de passe ici : identifiants BD / RabbitMQ restent dans les variables d'environnement.
+forum:
+  config-source: config-server
+  moderation:
+    # signalements en attente avant masquage automatique d'une discussion
+    auto-hide-threshold: ${FORUM_AUTO_HIDE_THRESHOLD:3}
+  events:
+    # exchange topic commun à l'équipe et file lue par le futur service Notification
+    exchange: medilink.events
+    notification-queue: medilink.notification.forum.v1
+  integration:
+    health-events:
+      queue: medilink.forum.health-events.v1
+      routing-key: medilink.event-volunteer.health-event.published.v1
+      blood-donation-category: Don de sang
+      default-category: Santé générale
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          user-service:
+            connect-timeout: 3000
+            read-timeout: 3000
+          event-volunteer-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
