@@ -42,7 +42,14 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    volumes:
+      # la configuration du forum est centralisée : en mode autonome (sans Config Server),
+      # on lit directement le même fichier que celui servi par le Config Server
+      - ../config-server/src/main/resources/config/forum-service.yml:/config/forum-service.yml:ro
     environment:
+      CONFIG_IMPORT: ""
+      SPRING_CLOUD_CONFIG_ENABLED: "false"
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/forum-service.yml
       DB_URL: jdbc:postgresql://forum-db:5432/forum_db
       DB_USERNAME: medilink
       DB_PASSWORD: medilink

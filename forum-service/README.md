@@ -170,9 +170,11 @@ Le forum est lancé avec le reste de la plateforme par `start-demo.cmd` (voir `d
 
 ## Config Server
 
-Le forum est client du Config Server de l'équipe (`spring-cloud-starter-config`) :
+Toute la configuration du forum est **centralisée** dans `config-server/src/main/resources/config/forum-service.yml`
+(voir `docs/CONFIG_CENTRALISEE.md`). Localement, `application.yml` ne contient que le nom et
+`spring.config.import=configserver:http://localhost:8888` : démarrer le Config Server avant le forum.
 
-- import optionnel : `spring.config.import=optional:configserver:http://localhost:8888` (variable `CONFIG_IMPORT`) ;
-- fichier central : `config-server/src/main/resources/config/forum-service.yml` (seuil de modération, exchange et files RabbitMQ, catégories, délais OpenFeign) ;
-- vérification : `GET http://localhost:8888/forum-service/default`, puis `GET /api/forum/settings` → `"configSource": "config-server"` (ou `local` si le Config Server est éteint) ;
-- le Config Server et le forum sont tous deux enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).
+- vérification : `GET http://localhost:8888/forum-service/default`, puis `GET /api/forum/settings` → `"configSource": "config-server"` ;
+- tests : `src/test/resources/application.yml` (copie locale, Config Server désactivé) ;
+- `docker-compose.yml` autonome : lit le même fichier central monté en volume (sans Config Server) ;
+- le Config Server et le forum sont enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).
