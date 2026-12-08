@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": 9000,
-         "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087}
+         "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087,
+         "appointment-service": 8090, "forum-service": 8084}
 
 
 def ready(url):
@@ -24,6 +25,7 @@ def ready(url):
 
 
 USER_ENV = ROOT / "docker/.env.user-demo"
+RDV_ENV = ROOT / "docker/.env.rdv-demo"
 
 
 def registered_users():
@@ -43,8 +45,12 @@ def start_all(env_file):
     if not USER_ENV.exists():
         with USER_ENV.open("x", encoding="ascii") as credentials:
             credentials.write("USER_DB_PASSWORD=" + secrets.token_hex(32) + "\n")
-    subprocess.run(["docker", "compose", "--env-file", str(USER_ENV),
-                    "-f", str(ROOT / "docker/user-demo.yml"), "up", "-d", "--wait"], check=True)
+    if not RDV_ENV.exists():
+        with RDV_ENV.open("x", encoding="ascii") as credentials:
+            credentials.write("RDV_DB_PASSWORD=" + secrets.token_hex(32) + "\n")
+    subprocess.run(["docker", "compose", "--env-file", str(USER_ENV), "--env-file", str(RDV_ENV),
+                    "-f", str(ROOT / "docker/user-demo.yml"), "-f", str(ROOT / "docker/rdv-demo.yml"),
+                    "up", "-d", "--wait"], check=True)
     compose = ["docker", "compose", "--env-file", str(env_file.resolve()),
                "-f", str(ROOT / "docker/docker-compose.yml")]
     subprocess.run([*compose, "up", "-d", "--wait"], check=True)
@@ -53,12 +59,18 @@ def start_all(env_file):
                                       "-Atc", "SELECT 1 FROM pg_database WHERE datname='healthevent_demo'"])
     if exists.strip() != b"1":
         subprocess.run([*postgres, "createdb", "-U", "healthevent", "healthevent_demo"], check=True)
+    forum_exists = subprocess.check_output([*postgres, "psql", "-U", "healthevent", "-d", "postgres",
+                                            "-Atc", "SELECT 1 FROM pg_database WHERE datname='forum_demo'"])
+    if forum_exists.strip() != b"1":
+        subprocess.run([*postgres, "createdb", "-U", "healthevent", "forum_demo"], check=True)
     checks = [
         ("eureka-server", 8761, "/eureka/apps"),
         ("config-server", 8888, "/blood-donation-service/default"),
         ("user-service", 8081, "/api/users"),
         ("blood-donation-service", 8085, "/api/campagnes"),
         ("event-volunteer-service", 8087, "/api/events"),
+        ("forum-service", 8084, "/api/forum/categories"),
+        ("appointment-service", 8090, "/api/appointments"),
         ("api-gateway", 9000, "/actuator/health"),
     ]
     for name, port, path in checks:
@@ -91,7 +103,8 @@ def start_all(env_file):
         try:
             instances = registered_users()
             if len(instances) == 1 and instances[0]["status"] == "UP" and int(instances[0]["port"]["$"]) == 8081:
-                if ready("http://127.0.0.1:9000/api/users") and ready("http://127.0.0.1:9000/api/events"):
+                if all(ready("http://127.0.0.1:9000" + path) for path in
+                       ("/api/users", "/api/events", "/api/forum/categories", "/api/appointments", "/api/campagnes")):
                     return 0
         except OSError:
             pass
@@ -109,7 +122,7 @@ def main():
 
     module = ROOT / args.service
     jar = module / "target" / f"{args.service}-0.0.1-SNAPSHOT.jar"
-    if not jar.exists():
+    if args.service != "appointment-service" and not jar.exists():
         raise SystemExit(f"Construire {module.name} avec le Maven Wrapper avant le démarrage.")
     env = dict(os.environ, SERVER_PORT=str(PORTS[args.service]), SERVER_ADDRESS="127.0.0.1",
                EUREKA_INSTANCE_HOSTNAME="127.0.0.1", EUREKA_INSTANCE_IP_ADDRESS="127.0.0.1",
@@ -117,9 +130,9 @@ def main():
                SPRING_PROFILES_ACTIVE="integration" if args.service != "config-server" else "native")
     if args.service == "user-service":
         env["USER_DB_PASSWORD"] = USER_ENV.read_text().strip().split("=", 1)[1]
-    if args.service in ("event-volunteer-service", "user-service"):
+    if args.service in ("event-volunteer-service", "user-service", "forum-service"):
         env["SPRING_PROFILES_ACTIVE"] = "integration,user-demo"
-    if args.service in ("event-volunteer-service", "blood-donation-service"):
+    if args.service in ("event-volunteer-service", "blood-donation-service", "forum-service", "appointment-service"):
         compose = json.loads(subprocess.check_output([
             "docker", "compose", "--env-file", str(args.env_file.resolve()),
             "-f", str(ROOT / "docker/docker-compose.yml"), "config", "--format", "json"
@@ -127,7 +140,19 @@ def main():
         rabbit = compose["rabbitmq"]["environment"]
         env.update(RABBITMQ_USER=rabbit["RABBITMQ_DEFAULT_USER"],
                    RABBITMQ_PASSWORD=rabbit["RABBITMQ_DEFAULT_PASS"])
-        if args.service == "event-volunteer-service":
+        if args.service == "appointment-service":
+            from urllib.parse import quote
+            env.update(PORT="8090", DB_HOST="127.0.0.1", DB_PORT="3308", DB_USER="rdv_demo",
+                       DB_NAME="rdv_demo", DB_PASSWORD=RDV_ENV.read_text().strip().split("=", 1)[1],
+                       USER_SERVICE_URL="http://127.0.0.1:8081/api/users",
+                       RABBITMQ_URL="amqp://" + quote(env["RABBITMQ_USER"], safe="") + ":" +
+                       quote(env["RABBITMQ_PASSWORD"], safe="") + "@127.0.0.1:5672")
+            return subprocess.call(["node", "dist/server.js"], cwd=module, env=env)
+        if args.service == "forum-service":
+            env.update(DB_URL="jdbc:postgresql://127.0.0.1:5433/forum_demo", DB_USERNAME="healthevent",
+                       DB_PASSWORD=compose["postgres"]["environment"]["POSTGRES_PASSWORD"],
+                       USER_SERVICE_URL="", USER_VALIDATION_ENABLED="true")
+        elif args.service == "event-volunteer-service":
             env.update(POSTGRES_PASSWORD=compose["postgres"]["environment"]["POSTGRES_PASSWORD"],
                        EVENT_DB_URL="jdbc:postgresql://localhost:5433/healthevent_demo")
         else:

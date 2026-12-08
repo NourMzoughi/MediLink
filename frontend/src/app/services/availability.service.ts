@@ -7,7 +7,7 @@ import { DoctorAvailability } from '../models/medical.models';
   providedIn: 'root'
 })
 export class AvailabilityService {
-  private apiUrl = 'http://localhost:8090/api/availabilities';
+  private apiUrl = 'http://localhost:9000/api/availabilities';
 
   constructor(private http: HttpClient) {}
 

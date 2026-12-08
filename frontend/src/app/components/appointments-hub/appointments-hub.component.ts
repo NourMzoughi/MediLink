@@ -214,7 +214,7 @@ import {
         </div>
 
         <div *ngIf="loading" style="padding:32px; text-align:center; color:#6b7280;">
-          Chargement des rendez-vous depuis http://localhost:8090...
+          Chargement des rendez-vous depuis http://localhost:9000...
         </div>
 
         <div *ngIf="!loading && filteredAppointments.length === 0" style="padding:36px; text-align:center; color:#6b7280;">
@@ -286,7 +286,7 @@ import {
 
         <div class="table-foot">
           <span>Total : {{ filteredAppointments.length }} rendez-vous</span>
-          <span>API : localhost:8090 · MySQL rdv_consultation_db</span>
+          <span>API : localhost:9000 · MySQL rdv_consultation_db</span>
         </div>
       </div>
 
@@ -736,7 +736,7 @@ export class AppointmentsHubComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
-        this.bannerError = err.error?.error || 'Impossible de contacter le microservice sur http://localhost:8090.';
+        this.bannerError = err.error?.error || 'Impossible de contacter le microservice sur http://localhost:9000.';
       }
     });
   }
