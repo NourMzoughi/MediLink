@@ -12,7 +12,7 @@ export const routes: Routes = [
   { path: 'users', component: MicroservicePlaceholderComponent, data: { moduleKey: 'users' } },
   { path: 'blood-donation', component: MicroservicePlaceholderComponent, data: { moduleKey: 'blood-donation' } },
   { path: 'events', component: MicroservicePlaceholderComponent, data: { moduleKey: 'events' } },
-  { path: 'forum', component: MicroservicePlaceholderComponent, data: { moduleKey: 'forum' } },
+  { path: 'forum', loadComponent: () => import('./components/forum.component').then(m => m.ForumComponent) },
   { path: 'medical-documents', component: MicroservicePlaceholderComponent, data: { moduleKey: 'medical-documents' } },
   { path: 'notifications', component: MicroservicePlaceholderComponent, data: { moduleKey: 'notifications' } },
   { path: '**', redirectTo: 'dashboard' }

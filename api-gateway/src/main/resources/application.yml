@@ -37,6 +37,12 @@ spring:
               uri: lb://blood-donation-service
               predicates:
                 - Path=/api/campagnes/**
+            - id: rdv-consultation
+              uri: lb://rdv-consultation-service
+              filters:
+                - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials
+              predicates:
+                - Path=/api/appointments/**,/api/consultations/**,/api/availabilities/**
             - id: forum-service
               uri: lb://forum-service
               predicates:
