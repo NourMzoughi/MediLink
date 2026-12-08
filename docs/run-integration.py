@@ -11,7 +11,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": 9000,
+# Port de la Gateway : 9000 par défaut, modifiable localement (ex. MEDILINK_GATEWAY_PORT=9001 si 9000 est pris)
+GATEWAY_PORT = int(os.environ.get("MEDILINK_GATEWAY_PORT", "9000"))
+PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": GATEWAY_PORT,
          "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087,
          "forum-service": 8084}
 
@@ -65,7 +67,7 @@ def start_all(env_file):
         ("blood-donation-service", 8085, "/api/campagnes"),
         ("event-volunteer-service", 8087, "/api/events"),
         ("forum-service", 8084, "/api/forum/categories"),
-        ("api-gateway", 9000, "/actuator/health"),
+        ("api-gateway", GATEWAY_PORT, "/actuator/health"),
     ]
     for name, port, path in checks:
         if name == "user-service":
@@ -97,8 +99,9 @@ def start_all(env_file):
         try:
             instances = registered_users()
             if len(instances) == 1 and instances[0]["status"] == "UP" and int(instances[0]["port"]["$"]) == 8081:
-                if (ready("http://127.0.0.1:9000/api/users") and ready("http://127.0.0.1:9000/api/events")
-                        and ready("http://127.0.0.1:9000/api/forum/categories")):
+                gw = f"http://127.0.0.1:{GATEWAY_PORT}"
+                if (ready(gw + "/api/users") and ready(gw + "/api/events")
+                        and ready(gw + "/api/forum/categories")):
                     return 0
         except OSError:
             pass
