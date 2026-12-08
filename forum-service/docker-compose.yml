@@ -1,6 +1,8 @@
-# Lancement : docker compose up -d --build   (depuis le dossier forum-service)
-# - PostgreSQL : localhost:5433 (base forum_db)
-# - RabbitMQ   : localhost:5672, interface http://localhost:15672 (guest / guest)
+# Lancement AUTONOME du forum : docker compose up -d --build   (depuis le dossier forum-service)
+# Ports choisis pour ne pas entrer en conflit avec l'infrastructure commune (docker/docker-compose.yml :
+# PostgreSQL 5433, RabbitMQ 5672/15672). Pour l'intégration complète, utiliser start-demo.cmd à la racine.
+# - PostgreSQL : localhost:5434 (base forum_db)
+# - RabbitMQ   : localhost:5673, interface http://localhost:15673 (guest / guest)
 # - forum-service : http://localhost:8084/swagger-ui.html
 services:
   forum-db:
@@ -11,7 +13,7 @@ services:
       POSTGRES_USER: medilink
       POSTGRES_PASSWORD: medilink
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - forum-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,8 +26,8 @@ services:
     image: rabbitmq:3.13-management
     container_name: medilink-rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "5673:5672"
+      - "15673:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
