@@ -167,3 +167,12 @@ Le forum est lancé avec le reste de la plateforme par `start-demo.cmd` (voir `d
 | RabbitMQ | broker partagé `medilink-event-rabbitmq`, identifiants de `docker/.env` |
 | OpenFeign | `user-service` réel : `status` doit valoir `ACTIVE` (`INACTIVE` / `SUSPENDED` → 400) |
 | Consomme | `HealthEventPublished` v1 avec la photographie `healthEvent` (sans rappel HTTP) |
+
+## Config Server
+
+Le forum est client du Config Server de l'équipe (`spring-cloud-starter-config`) :
+
+- import optionnel : `spring.config.import=optional:configserver:http://localhost:8888` (variable `CONFIG_IMPORT`) ;
+- fichier central : `config-server/src/main/resources/config/forum-service.yml` (seuil de modération, exchange et files RabbitMQ, catégories, délais OpenFeign) ;
+- vérification : `GET http://localhost:8888/forum-service/default`, puis `GET /api/forum/settings` → `"configSource": "config-server"` (ou `local` si le Config Server est éteint) ;
+- le Config Server et le forum sont tous deux enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).

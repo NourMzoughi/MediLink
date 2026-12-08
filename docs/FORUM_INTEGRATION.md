@@ -6,6 +6,11 @@
 partagé, RabbitMQ partagé, Eureka, puis vérification de `GET /api/forum/categories` sur 8084 et via la Gateway 9000.
 Construire le JAR une fois : `cd forum-service && .\mvnw.cmd clean package`.
 
+## Config Server + Eureka
+
+Le forum lit `forum-service.yml` sur le Config Server (8888) au démarrage, puis s'enregistre dans Eureka.
+`GET http://localhost:8084/api/forum/settings` indique `"configSource": "config-server"` quand c'est le cas.
+
 ## Synchrone : Forum → User (OpenFeign + Eureka)
 
 À chaque création de post, commentaire ou signalement, le forum appelle `GET /api/users/{id}` sur `user-service`

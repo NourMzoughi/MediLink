@@ -5,6 +5,11 @@ spring:
   application:
     name: forum-service
 
+  # Config Server (optionnel : le forum démarre même si le Config Server est éteint ;
+  # les valeurs centrales sont dans config-server/src/main/resources/config/forum-service.yml)
+  config:
+    import: ${CONFIG_IMPORT:optional:configserver:http://localhost:8888}
+
   # Étape 1 : PostgreSQL (défaut = conteneur forum-db du docker-compose.yml autonome, port 5434 ;
   #           en intégration, run-integration.py fournit DB_URL vers forum_demo sur le PostgreSQL partagé 5433)
   datasource:
@@ -61,6 +66,8 @@ eureka:
 
 # Paramètres propres au forum
 forum:
+  # « local » ici ; vaut « config-server » quand forum-service.yml est chargé depuis le Config Server
+  config-source: local
   moderation:
     # nombre de signalements en attente à partir duquel un post est masqué automatiquement
     auto-hide-threshold: ${FORUM_AUTO_HIDE_THRESHOLD:3}

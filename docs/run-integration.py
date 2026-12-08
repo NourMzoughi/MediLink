@@ -63,6 +63,7 @@ def start_all(env_file):
     checks = [
         ("eureka-server", 8761, "/eureka/apps"),
         ("config-server", 8888, "/blood-donation-service/default"),
+        ("config-server", 8888, "/forum-service/default"),
         ("user-service", 8081, "/api/users"),
         ("blood-donation-service", 8085, "/api/campagnes"),
         ("event-volunteer-service", 8087, "/api/events"),

@@ -28,6 +28,15 @@ class ForumApiIntegrationTest {
     @Autowired ObjectMapper objectMapper;
 
     @Test
+    void settingsShowLocalConfigurationWhenConfigServerIsDisabled() throws Exception {
+        mvc.perform(get("/api/forum/settings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configSource").value("local"))
+                .andExpect(jsonPath("$.autoHideThreshold").value(3))
+                .andExpect(jsonPath("$.eventsExchange").value("medilink.events"));
+    }
+
+    @Test
     void fullForumScenario() throws Exception {
         long categoryId = idOf(mvc.perform(post("/api/forum/categories")
                         .contentType(MediaType.APPLICATION_JSON)
