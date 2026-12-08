@@ -1,0 +1,131 @@
+{
+  "info": {
+    "name": "MediLink · Event vers Blood via Gateway",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:9000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Créer le profil fictif organizerId",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/users",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"keycloakId\": \"{{demoKey}}\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"MediLink\",\n  \"email\": \"{{demoKey}}@example.invalid\",\n  \"city\": \"Tunis\",\n  \"role\": \"VOLUNTEER\",\n  \"status\": \"ACTIVE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"demoKey\", \"ml-demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Profil enregistré\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.be.a(\"number\"); pm.expect(pm.response.json().status).to.equal(\"ACTIVE\"); });",
+              "pm.environment.set(\"organizerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Créer une collecte",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/events",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Collecte fictive Newman\",\n  \"type\": \"BLOOD_DONATION\",\n  \"city\": \"Tunis\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"capacity\": 10,\n  \"organizerId\": {{organizerId}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "for (const [key,days] of [[\"start\",7],[\"end\",8]]) pm.variables.set(key,new Date(Date.now()+days*86400000).toISOString().slice(0,19));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Création DRAFT\", () => { pm.response.to.have.status(201); pm.expect(pm.response.json().status).to.equal(\"DRAFT\"); });",
+              "pm.collectionVariables.set(\"source\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"polls\", 0);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publier",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/events/{{source}}/status?status=PUBLISHED"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Publication\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.equal(\"PUBLISHED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consulter la campagne",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/campagnes"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Consultation\", () => pm.response.to.have.status(200));",
+              "const matches = pm.response.json().filter(c => c.sourceEventId === Number(pm.collectionVariables.get(\"source\")));",
+              "const polls = Number(pm.collectionVariables.get(\"polls\"));",
+              "if (!matches.length && polls < 20) { pm.collectionVariables.set(\"polls\", polls + 1); pm.execution.setNextRequest(pm.info.requestName); }",
+              "else pm.test(\"Une seule campagne planifiée\", () => { pm.expect(matches.length).to.equal(1); pm.expect(matches[0].statut).to.equal(\"PLANIFIEE\"); pm.expect(matches[0].objectifDons).to.equal(null); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

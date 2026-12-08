@@ -1,0 +1,11 @@
+# Configuration centralisée servie par Config Server pour blood-donation-service
+blood-donation:
+  seed-data: true
+  clients:
+    medical-record-service:
+      validation-enabled: false
+      path: /api/medical-records/patient
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

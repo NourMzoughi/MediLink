@@ -1,0 +1,72 @@
+{
+  "info": {
+    "name": "MediLink - Blood Donation Service",
+    "_postman_id": "a7b1c2d3-e4f5-4678-9012-blooddonation01",
+    "description": "Tests des API Campagnes de santé et Dons de sang (en direct sur 8085 ou via API Gateway 8080)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "1. Lister les campagnes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/campagnes"
+      }
+    },
+    {
+      "name": "2. Campagnes actives",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/campagnes/actives"
+      }
+    },
+    {
+      "name": "3. Créer une campagne de don de sang",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Collecte Hiver 2026\",\n  \"description\": \"Campagne de démonstration\",\n  \"type\": \"DON_DE_SANG\",\n  \"lieu\": \"Tunis\",\n  \"dateDebut\": \"2026-12-01\",\n  \"dateFin\": \"2026-12-20\",\n  \"objectifDons\": 50,\n  \"statut\": \"EN_COURS\"\n}"
+        },
+        "url": "{{baseUrl}}/api/campagnes"
+      }
+    },
+    {
+      "name": "4. Enregistrer un don dans la campagne 1",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"donneurId\": 500,\n  \"groupeSanguin\": \"O_POSITIF\",\n  \"quantiteMl\": 450\n}"
+        },
+        "url": "{{baseUrl}}/api/campagnes/1/dons"
+      }
+    },
+    {
+      "name": "5. Vérifier éligibilité du donneur 500",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dons/donneur/500/eligibilite"
+      }
+    },
+    {
+      "name": "6. Progression de la campagne 1",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/campagnes/1/progression"
+      }
+    },
+    {
+      "name": "7. Statistiques par groupe sanguin",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dons/statistiques"
+      }
+    }
+  ]
+}
