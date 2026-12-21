@@ -37,10 +37,6 @@
     </dependencyManagement>
 
     <dependencies>
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-config</artifactId>
-        </dependency>
         <!-- Étape 1 : Web + JPA + PostgreSQL -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

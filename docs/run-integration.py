@@ -159,7 +159,7 @@ def main():
                        EVENT_DB_URL="jdbc:postgresql://localhost:5433/healthevent_demo")
         else:
             env.update(DB_URL="jdbc:h2:file:./data/integration/campaigns", DB_USERNAME="sa",
-                       DB_PASSWORD="", SPRING_H2_CONSOLE_ENABLED="false", BLOOD_DONATION_SEED_DATA="false")
+                       DB_PASSWORD="", SPRING_H2_CONSOLE_ENABLED="false", BLOOD_DONATION_SEED_DATA="false", USER_VALIDATION_ENABLED="true")
     log = module / "target" / "integration.log"
     return subprocess.call(["java", "-jar", str(jar), "--logging.file.name=" + str(log)], cwd=module, env=env)
 
