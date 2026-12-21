@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Tests d'intégration HTTP réels de OpenFeign + DemoFeignConfig (X-Correlation-Id)
  * contre un serveur HTTP simulé exposant GET /api/users/{id}.
  */
-@SpringBootTest
+@SpringBootTest(properties = {"spring.cloud.config.enabled=false", "spring.config.import="})
 @AutoConfigureMockMvc
 @ActiveProfiles({"test", "user-demo"})
 class ForumUserIntegrationTest {

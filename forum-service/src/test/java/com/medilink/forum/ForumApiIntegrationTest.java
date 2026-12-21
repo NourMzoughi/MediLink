@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Scénario complet sur base H2 : catégorie -> post -> commentaire -> recherche -> signalements -> masquage. */
-@SpringBootTest
+@SpringBootTest(properties = {"spring.cloud.config.enabled=false", "spring.config.import="})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ForumApiIntegrationTest {
