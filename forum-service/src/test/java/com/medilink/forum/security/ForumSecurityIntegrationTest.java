@@ -136,4 +136,14 @@ class ForumSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Interdit\",\"description\":\"x\"}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void notificationsRequireTheOwnersToken() throws Exception {
+        mvc.perform(get("/api/forum/notifications").param("userId", "1"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/forum/notifications").param("userId", "1").header(HttpHeaders.AUTHORIZATION, bearer("patient-token")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/forum/notifications").param("userId", "2").header(HttpHeaders.AUTHORIZATION, bearer("patient-token")))
+                .andExpect(status().isForbidden());
+    }
 }

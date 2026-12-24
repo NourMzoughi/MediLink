@@ -57,6 +57,7 @@ public class GatewaySecurityConfig {
                 .pathMatchers(HttpMethod.POST, "/api/forum/categories", "/api/forum/categories/**").hasAnyRole(STAFF)
                 .pathMatchers(HttpMethod.PUT, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .pathMatchers(HttpMethod.DELETE, "/api/forum/categories/**").hasAnyRole(STAFF)
+                .pathMatchers("/api/forum/notifications", "/api/forum/notifications/**").authenticated()
                 .pathMatchers(HttpMethod.GET, "/api/forum/**").permitAll()
                 .pathMatchers("/api/forum/**").authenticated()
                 .anyExchange().permitAll())

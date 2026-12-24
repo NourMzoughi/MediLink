@@ -41,6 +41,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/forum/categories", "/api/forum/categories/**").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.PUT, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.DELETE, "/api/forum/categories/**").hasAnyRole(STAFF)
+                .requestMatchers("/api/forum/notifications", "/api/forum/notifications/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/forum/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakJwtConverter())));

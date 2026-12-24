@@ -99,6 +99,10 @@ forum:
     exchange: medilink.events
     # file lue par le futur service Notification
     notification-queue: medilink.notification.forum.v1
+  notifications:
+    # centre de notifications (page Notifications du front) : consomme medilink.forum.# + événements de santé
+    enabled: ${FORUM_NOTIFICATIONS_ENABLED:true}
+    queue: medilink.forum.notifications-inbox.v1
   integration:
     health-events:
       # republier les événements de santé publiés (event-volunteer-service) en discussions du forum

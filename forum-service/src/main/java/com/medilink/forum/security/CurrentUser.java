@@ -52,6 +52,15 @@ public class CurrentUser {
         }
     }
 
+    /** Modérateur ou administrateur ? (toujours vrai quand la sécurité est désactivée). */
+    public boolean isStaff() {
+        if (!enabled) {
+            return true;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && isStaff(auth);
+    }
+
     private static boolean isStaff(Authentication auth) {
         return auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_MODERATOR") || a.getAuthority().equals("ROLE_ADMIN"));
