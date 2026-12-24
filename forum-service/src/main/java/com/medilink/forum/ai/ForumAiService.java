@@ -21,6 +21,8 @@ import java.util.Map;
  * (titre + message) adaptée à la catégorie du forum.
  * <ol>
  *   <li>clé FORUM_AI_API_KEY présente : API Claude (Anthropic, /v1/messages) ;</li>
+ *   <li>clé FORUM_AI_OPENAI_KEY présente : API compatible OpenAI (/chat/completions) — Groq par défaut
+ *       (gratuit, llama-3.3-70b-versatile), ou Gemini / Mistral / OpenAI en changeant FORUM_AI_OPENAI_URL et le modèle ;</li>
  *   <li>sinon : modèle de langage local et gratuit Ollama (docker/ollama.yml, modèle qwen2.5:1.5b par défaut) ;</li>
  *   <li>si aucune IA ne répond : générateur de secours à base de modèles (la démo ne tombe jamais en panne).</li>
  * </ol>
@@ -53,6 +55,10 @@ public class ForumAiService {
     private final String ollamaUrl;
     private final String ollamaModel;
     private final RestClient ollama;
+    private final String apiProvider;
+    private final String apiModel;
+    private final String apiKeyOpenAi;
+    private final RestClient openAi;
 
     public ForumAiService(ForumCategoryRepository categories, ObjectMapper objectMapper,
                           @Value("${forum.ai.api-key:}") String apiKey,
@@ -61,7 +67,10 @@ public class ForumAiService {
                           @Value("${forum.ai.timeout-seconds:25}") int timeoutSeconds,
                           @Value("${forum.ai.ollama-url:http://localhost:11434}") String ollamaUrl,
                           @Value("${forum.ai.ollama-model:qwen2.5:1.5b}") String ollamaModel,
-                          @Value("${forum.ai.ollama-timeout-seconds:140}") int ollamaTimeoutSeconds) {
+                          @Value("${forum.ai.ollama-timeout-seconds:140}") int ollamaTimeoutSeconds,
+                          @Value("${forum.ai.openai.base-url:https://api.groq.com/openai/v1}") String openAiUrl,
+                          @Value("${forum.ai.openai.api-key:}") String openAiKey,
+                          @Value("${forum.ai.openai.model:llama-3.3-70b-versatile}") String openAiModel) {
         this.categories = categories;
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
@@ -77,6 +86,30 @@ public class ForumAiService {
         slow.setReadTimeout(ollamaTimeoutSeconds * 1_000);   // génération sur CPU : jusqu'à ~2 min
         this.ollama = this.ollamaUrl.isEmpty() ? null
                 : RestClient.builder().baseUrl(this.ollamaUrl).requestFactory(slow).build();
+        this.apiKeyOpenAi = openAiKey == null ? "" : openAiKey.trim();
+        this.apiModel = openAiModel;
+        String url = openAiUrl == null ? "" : openAiUrl.trim().replaceAll("/+$", "");
+        this.apiProvider = providerName(url);
+        SimpleClientHttpRequestFactory api = new SimpleClientHttpRequestFactory();
+        api.setConnectTimeout(5_000);
+        api.setReadTimeout(Math.max(timeoutSeconds, 45) * 1_000);
+        this.openAi = this.apiKeyOpenAi.isEmpty() || url.isEmpty() ? null
+                : RestClient.builder().baseUrl(url).requestFactory(api).build();
+    }
+
+    /** « groq », « gemini », « mistral », « openai » ou le nom d'hôte : affiché sous le bouton du front. */
+    static String providerName(String url) {
+        String u = url.toLowerCase(Locale.ROOT);
+        if (u.contains("groq")) return "groq";
+        if (u.contains("generativelanguage.googleapis")) return "gemini";
+        if (u.contains("mistral")) return "mistral";
+        if (u.contains("openrouter")) return "openrouter";
+        if (u.contains("openai.com")) return "openai";
+        try { return java.net.URI.create(url).getHost(); } catch (RuntimeException ex) { return "api"; }
+    }
+
+    public boolean apiEnabled() {
+        return openAi != null;
     }
 
     public boolean ollamaEnabled() {
@@ -84,7 +117,7 @@ public class ForumAiService {
     }
 
     public String engine() {
-        return claudeEnabled() ? "claude" : ollamaEnabled() ? "ollama" : "modele-local";
+        return claudeEnabled() ? "claude" : apiEnabled() ? apiProvider : ollamaEnabled() ? "ollama" : "modele-local";
     }
 
     public boolean claudeEnabled() {
@@ -101,7 +134,14 @@ public class ForumAiService {
             try {
                 return askClaude(keywords, category, kind);
             } catch (RuntimeException ex) {
-                log.warn("API Claude indisponible ({}), essai avec Ollama", ex.getMessage());
+                log.warn("API Claude indisponible ({}), essai suivant", ex.getMessage());
+            }
+        }
+        if (apiEnabled()) {
+            try {
+                return askOpenAiCompatible(keywords, category, kind);
+            } catch (RuntimeException ex) {
+                log.warn("API IA {} indisponible ({}), essai suivant", apiProvider, ex.getMessage());
             }
         }
         if (ollamaEnabled()) {
@@ -136,6 +176,27 @@ public class ForumAiService {
     private static AiDraftResponse withTitle(AiDraftResponse d, String keywords) {
         return d.title().length() >= 5 ? d
                 : new AiDraftResponse(clean(capitalize(keywords), MAX_TITLE), d.content(), d.source(), d.model());
+    }
+
+    // ------------------------------------------------- API compatible OpenAI (Groq…)
+    private AiDraftResponse askOpenAiCompatible(String keywords, String category, Kind kind) {
+        Map<String, Object> body = Map.of(
+                "model", apiModel,
+                "temperature", 0.6,
+                "max_tokens", 900,
+                "response_format", Map.of("type", "json_object"),
+                "messages", List.of(
+                        Map.of("role", "system", "content", SYSTEM_PROMPT),
+                        Map.of("role", "user", "content", userPrompt(keywords, category, kind))));
+        JsonNode response = openAi.post().uri("/chat/completions")
+                .header("Authorization", "Bearer " + apiKeyOpenAi)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(JsonNode.class);
+        String text = response == null ? "" : response.path("choices").path(0).path("message").path("content").asText("");
+        AiDraftResponse parsed = withTitle(parseClaude(text, apiModel), keywords);
+        return new AiDraftResponse(parsed.title(), parsed.content(), apiProvider, apiModel);
     }
 
     // ------------------------------------------------------------------ Ollama

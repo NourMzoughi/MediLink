@@ -104,6 +104,12 @@ forum:
     # Sans cle : generateur local (la demo fonctionne hors ligne).
     api-key: ""
     model: ${FORUM_AI_MODEL:claude-haiku-5-5}
+    # API IA compatible OpenAI (Groq gratuit par defaut ; Gemini : https://generativelanguage.googleapis.com/v1beta/openai)
+    # cle en variable d'environnement uniquement (jamais dans ce fichier)
+    openai:
+      base-url: ${FORUM_AI_OPENAI_URL:https://api.groq.com/openai/v1}
+      api-key: ""
+      model: ${FORUM_AI_OPENAI_MODEL:llama-3.3-70b-versatile}
     # IA locale gratuite (docker/ollama.yml) utilisee quand il n'y a pas de cle Claude ; "" = desactivee
     ollama-url: ""
     ollama-model: ${FORUM_AI_OLLAMA_MODEL:qwen2.5:1.5b}
