@@ -178,3 +178,9 @@ Toute la configuration du forum est **centralisée** dans `config-server/src/mai
 - tests : `src/test/resources/application.yml` (copie locale, Config Server désactivé) ;
 - `docker-compose.yml` autonome : lit le même fichier central monté en volume (sans Config Server) ;
 - le Config Server et le forum sont enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).
+
+## Étapes 10 et 11 : Gateway, tests d'intégration, Keycloak + JWT
+
+Voir `docs/SECURITE_KEYCLOAK.md`. En résumé : lecture publique ; publier, commenter et signaler exigent un jeton
+Keycloak ; la modération exige `MODERATOR` ou `ADMIN` ; le forum vérifie que le jeton correspond bien à
+`authorId` (e-mail du jeton → profil user-service). Contrôle à la Gateway **et** dans le forum.

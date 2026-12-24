@@ -1,0 +1,116 @@
+package com.medilink.gateway;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+/**
+ * Étape 11 : la Gateway vérifie les jetons Keycloak avant de router vers le forum.
+ * Le vrai filtre de sécurité et la vraie conversion des rôles Keycloak sont utilisés ;
+ * seul le décodage du jeton est simulé.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"eureka.client.enabled=false", "medilink.security.enabled=true"})
+@AutoConfigureWebTestClient
+class GatewaySecurityTest {
+
+    static FakeForumService forum;
+
+    @DynamicPropertySource
+    static void routes(DynamicPropertyRegistry registry) throws IOException {
+        forum = new FakeForumService();
+        registry.add("spring.cloud.gateway.server.webflux.routes[0].id", () -> "forum-service");
+        registry.add("spring.cloud.gateway.server.webflux.routes[0].uri", forum::url);
+        registry.add("spring.cloud.gateway.server.webflux.routes[0].predicates[0]", () -> "Path=/api/forum/**");
+    }
+
+    @AfterAll
+    static void stop() {
+        forum.stop();
+    }
+
+    @Autowired WebTestClient client;
+    @MockitoBean ReactiveJwtDecoder jwtDecoder;
+
+    static Jwt jwt(String token, String username, String... roles) {
+        return Jwt.withTokenValue(token).header("alg", "RS256")
+                .claim("preferred_username", username).claim("email", username + "@medilink.tn")
+                .claim("realm_access", Map.of("roles", List.of(roles)))
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build();
+    }
+
+    @BeforeEach
+    void tokens() {
+        when(jwtDecoder.decode(anyString())).thenAnswer(inv -> switch ((String) inv.getArgument(0)) {
+            case "patient-token" -> Mono.just(jwt("patient-token", "patient", "PATIENT"));
+            case "moderateur-token" -> Mono.just(jwt("moderateur-token", "moderateur", "MODERATOR", "ADMIN"));
+            default -> Mono.error(new BadJwtException("jeton invalide"));
+        });
+    }
+
+    @Test
+    void readingTheForumIsPublic() {
+        client.get().uri("/api/forum/posts").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void writingWithoutTokenIsBlockedAtTheGateway() {
+        int before = forum.calls.size();
+        client.post().uri("/api/forum/posts").header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
+                .exchange().expectStatus().isUnauthorized();
+        org.assertj.core.api.Assertions.assertThat(forum.calls).hasSize(before);   // jamais arrivé au forum
+    }
+
+    @Test
+    void invalidTokenIsRejected() {
+        client.post().uri("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, "Bearer faux")
+                .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
+                .exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void validTokenReachesTheForumWithItsHeader() {
+        client.post().uri("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, "Bearer patient-token")
+                .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
+                .exchange().expectStatus().isCreated();
+        org.assertj.core.api.Assertions.assertThat(forum.calls)
+                .anyMatch(c -> "Bearer patient-token".equals(c.authorization()));
+    }
+
+    @Test
+    void moderationNeedsModeratorRole() {
+        client.get().uri("/api/forum/moderation/reports").header(HttpHeaders.AUTHORIZATION, "Bearer patient-token")
+                .exchange().expectStatus().isForbidden();
+        client.get().uri("/api/forum/moderation/reports").header(HttpHeaders.AUTHORIZATION, "Bearer moderateur-token")
+                .exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void corsPreflightIsNotBlocked() {
+        client.method(HttpMethod.OPTIONS).uri("/api/forum/posts")
+                .header(HttpHeaders.ORIGIN, "http://localhost:4200")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .exchange().expectStatus().isOk();
+    }
+}

@@ -16,4 +16,8 @@ public interface UserClient {
 
     @GetMapping("${forum.clients.user-service.path:/api/users}/{id}")
     UserSummary getUserById(@PathVariable("id") Long id);
+
+    /** Étape 11 : retrouver le profil correspondant à l'e-mail du jeton Keycloak. */
+    @GetMapping("${forum.clients.user-service.path:/api/users}/email/{email}")
+    UserSummary getUserByEmail(@PathVariable("email") String email);
 }

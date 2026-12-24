@@ -7,6 +7,11 @@ server:
   port: ${SERVER_PORT:9000}
 
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/medilink}
   cloud:
     gateway:
       server:
@@ -69,3 +74,10 @@ management:
 logging:
   level:
     org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: DEBUG
+
+# Étape 11 : sécurité JWT (Keycloak) sur les routes du forum. false = rien n'est bloqué
+medilink:
+  cors:
+    allowed-origins: ${MEDILINK_CORS_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
+  security:
+    enabled: ${MEDILINK_SECURITY_ENABLED:false}

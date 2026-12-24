@@ -13,6 +13,9 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 # Port de la Gateway : 9000 par défaut, modifiable localement (ex. MEDILINK_GATEWAY_PORT=9001 si 9000 est pris)
 GATEWAY_PORT = int(os.environ.get("MEDILINK_GATEWAY_PORT", "9000"))
+# Étape 11 : sécurité JWT Keycloak sur la Gateway et le forum (MEDILINK_SECURITY_ENABLED=false pour la couper)
+SECURITY = os.environ.get("MEDILINK_SECURITY_ENABLED", "true").lower() == "true"
+KEYCLOAK_ISSUER = os.environ.get("KEYCLOAK_ISSUER_URI", "http://localhost:8180/realms/medilink")
 PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": GATEWAY_PORT,
          "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087,
          "forum-service": 8084}
@@ -51,6 +54,9 @@ def start_all(env_file):
     compose = ["docker", "compose", "--env-file", str(env_file.resolve()),
                "-f", str(ROOT / "docker/docker-compose.yml")]
     subprocess.run([*compose, "up", "-d", "--wait"], check=True)
+    if SECURITY:
+        # Étape 11 : Keycloak (realm medilink importé depuis docker/keycloak/medilink-realm.json)
+        subprocess.run(["docker", "compose", "-f", str(ROOT / "docker/keycloak.yml"), "up", "-d", "--wait"], check=True)
     postgres = [*compose, "exec", "-T", "postgres"]
     exists = subprocess.check_output([*postgres, "psql", "-U", "healthevent", "-d", "postgres",
                                       "-Atc", "SELECT 1 FROM pg_database WHERE datname='healthevent_demo'"])
@@ -126,6 +132,9 @@ def main():
                EUREKA_INSTANCE_HOSTNAME="127.0.0.1", EUREKA_INSTANCE_IP_ADDRESS="127.0.0.1",
                EUREKA_ENABLED="true", EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS="5",
                SPRING_PROFILES_ACTIVE="integration" if args.service != "config-server" else "native")
+    if args.service in ("api-gateway", "forum-service"):
+        env.update(MEDILINK_SECURITY_ENABLED=str(SECURITY).lower(), FORUM_SECURITY_ENABLED=str(SECURITY).lower(),
+                   KEYCLOAK_ISSUER_URI=KEYCLOAK_ISSUER)
     if args.service == "user-service":
         env["USER_DB_PASSWORD"] = USER_ENV.read_text().strip().split("=", 1)[1]
     if args.service in ("event-volunteer-service", "user-service"):

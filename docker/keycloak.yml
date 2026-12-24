@@ -1,0 +1,27 @@
+# Keycloak (étape 11 : sécurité JWT) — realm « medilink » importé au démarrage
+#   docker compose -f docker/keycloak.yml up -d --wait
+#   Console : http://localhost:8180  (admin / admin, compte de développement local)
+#   Realm   : http://localhost:8180/realms/medilink
+name: medilink-keycloak
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.0
+    container_name: medilink-keycloak
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+      # les jetons sont émis pour http://localhost:8180 (adresse vue par les services et Postman)
+      KC_HOSTNAME: http://localhost:8180
+    volumes:
+      - ./keycloak/medilink-realm.json:/opt/keycloak/data/import/medilink-realm.json:ro
+    ports:
+      - "8180:8080"
+    healthcheck:
+      # l'image n'a pas curl : requête HTTP brute sur le port de management (9000)
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s

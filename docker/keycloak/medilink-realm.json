@@ -1,0 +1,137 @@
+{
+  "realm": "medilink",
+  "enabled": true,
+  "displayName": "MediLink",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      {
+        "name": "PATIENT",
+        "description": "Patient : discussions, commentaires, signalements"
+      },
+      {
+        "name": "DOCTOR",
+        "description": "Médecin"
+      },
+      {
+        "name": "VOLUNTEER",
+        "description": "Volontaire"
+      },
+      {
+        "name": "MODERATOR",
+        "description": "Modérateur du forum"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administrateur MediLink"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "medilink-frontend",
+      "name": "MediLink - front Angular, Postman et scripts de test",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "https://oauth.pstmn.io/v1/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email",
+        "basic"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "patient",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amira",
+      "lastName": "Patient",
+      "email": "patient@medilink.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "patient",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
+    },
+    {
+      "username": "patient2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Patient",
+      "email": "patient2@medilink.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "patient2",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
+    },
+    {
+      "username": "inactif",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Inactive",
+      "email": "inactif@medilink.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "inactif",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
+    },
+    {
+      "username": "moderateur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mehdi",
+      "lastName": "Moderateur",
+      "email": "moderateur@medilink.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "moderateur",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MODERATOR",
+        "ADMIN"
+      ]
+    }
+  ]
+}

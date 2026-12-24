@@ -26,6 +26,13 @@ spring:
     show-sql: false
 
   # Étape 9 : RabbitMQ (même broker et mêmes variables que event-volunteer-service)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # jetons émis par Keycloak, realm medilink (docker/keycloak.yml)
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/medilink}
+
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -68,6 +75,9 @@ eureka:
 
 # Paramètres propres au forum
 forum:
+  # Étape 11 : sécurité JWT (Keycloak). false = tout est ouvert (lancement autonome, tests)
+  security:
+    enabled: ${FORUM_SECURITY_ENABLED:false}
   # « local » ici ; vaut « config-server » quand forum-service.yml est chargé depuis le Config Server
   config-source: local
   moderation:
