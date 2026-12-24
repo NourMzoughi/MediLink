@@ -95,6 +95,11 @@ forum:
     exchange: medilink.events
     # file lue par le futur service Notification
     notification-queue: medilink.notification.forum.v1
+  ai:
+    # assistant de redaction : cle Anthropic en variable d'environnement (jamais dans ce fichier).
+    # Sans cle : generateur local (la demo fonctionne hors ligne).
+    api-key: ${FORUM_AI_API_KEY:}
+    model: ${FORUM_AI_MODEL:claude-haiku-5-5}
   notifications:
     # centre de notifications (page Notifications du front) : consomme medilink.forum.# + événements de santé
     enabled: ${FORUM_NOTIFICATIONS_ENABLED:true}
