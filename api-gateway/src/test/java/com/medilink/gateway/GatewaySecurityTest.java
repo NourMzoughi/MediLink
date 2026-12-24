@@ -65,6 +65,7 @@ class GatewaySecurityTest {
         when(jwtDecoder.decode(anyString())).thenAnswer(inv -> switch ((String) inv.getArgument(0)) {
             case "patient-token" -> Mono.just(jwt("patient-token", "patient", "PATIENT"));
             case "moderateur-token" -> Mono.just(jwt("moderateur-token", "moderateur", "MODERATOR", "ADMIN"));
+            case "medecin-token" -> Mono.just(jwt("medecin-token", "medecin", "DOCTOR"));
             default -> Mono.error(new BadJwtException("jeton invalide"));
         });
     }
@@ -91,11 +92,23 @@ class GatewaySecurityTest {
 
     @Test
     void validTokenReachesTheForumWithItsHeader() {
-        client.post().uri("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, "Bearer patient-token")
+        client.post().uri("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, "Bearer medecin-token")
                 .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
                 .exchange().expectStatus().isCreated();
         org.assertj.core.api.Assertions.assertThat(forum.calls)
-                .anyMatch(c -> "Bearer patient-token".equals(c.authorization()));
+                .anyMatch(c -> "Bearer medecin-token".equals(c.authorization()));
+    }
+
+    @Test
+    void patientRepliesButCannotCreateADiscussion() {
+        int before = forum.calls.size();
+        client.post().uri("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, "Bearer patient-token")
+                .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
+                .exchange().expectStatus().isForbidden();
+        org.assertj.core.api.Assertions.assertThat(forum.calls).hasSize(before);
+        client.post().uri("/api/forum/posts/5/comments").header(HttpHeaders.AUTHORIZATION, "Bearer patient-token")
+                .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("{}")
+                .exchange().expectStatus().isCreated();
     }
 
     @Test

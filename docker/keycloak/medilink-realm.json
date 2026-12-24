@@ -132,6 +132,24 @@
         "MODERATOR",
         "ADMIN"
       ]
+    },
+    {
+      "username": "medecin",
+      "email": "medecin@medilink.tn",
+      "firstName": "Karim",
+      "lastName": "Medecin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "medecin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DOCTOR"
+      ]
     }
   ]
 }

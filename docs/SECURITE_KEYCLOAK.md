@@ -19,6 +19,7 @@ Comptes de démonstration (mot de passe = identifiant) :
 | `patient2` | patient2@medilink.tn | PATIENT |
 | `inactif` | inactif@medilink.tn | PATIENT (profil user-service INACTIVE) |
 | `moderateur` | moderateur@medilink.tn | MODERATOR, ADMIN |
+| `medecin` | medecin@medilink.tn | DOCTOR |
 
 Obtenir un jeton :
 
@@ -32,7 +33,8 @@ $t = (Invoke-RestMethod -Method Post http://localhost:8180/realms/medilink/proto
 | Requête | Accès |
 |---|---|
 | `GET /api/forum/**` (lire) | public |
-| `POST/PUT/PATCH/DELETE /api/forum/**` (publier, commenter, signaler, modifier) | jeton valide |
+| `POST /api/forum/posts` (créer une discussion) | rôle `DOCTOR`, `MODERATOR` ou `ADMIN` : les patients ne créent pas de discussion |
+| `POST/PUT/PATCH/DELETE /api/forum/**` (commenter, répondre, signaler, modifier) | jeton valide |
 | `/api/forum/moderation/**`, écriture des catégories | rôle `MODERATOR` ou `ADMIN` |
 | autres microservices | inchangés (ouverts) |
 

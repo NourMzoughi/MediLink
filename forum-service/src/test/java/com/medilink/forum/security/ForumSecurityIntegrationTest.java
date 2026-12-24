@@ -61,11 +61,14 @@ class ForumSecurityIntegrationTest {
         when(jwtDecoder.decode(anyString())).thenAnswer(inv -> switch ((String) inv.getArgument(0)) {
             case "patient-token" -> jwt("patient-token", "patient", "patient@medilink.tn", "PATIENT");
             case "moderateur-token" -> jwt("moderateur-token", "moderateur", "moderateur@medilink.tn", "MODERATOR", "ADMIN");
-            case "sans-profil-token" -> jwt("sans-profil-token", "inconnu", "inconnu@medilink.tn", "PATIENT");
+            case "medecin-token" -> jwt("medecin-token", "medecin", "medecin@medilink.tn", "DOCTOR");
+            case "sans-profil-token" -> jwt("sans-profil-token", "inconnu", "inconnu@medilink.tn", "DOCTOR");
             default -> throw new BadJwtException("jeton invalide");
         });
         when(userClient.getUserByEmail("patient@medilink.tn"))
                 .thenReturn(new UserSummary(1L, "Amira", "Patient", "patient@medilink.tn", "PATIENT", "ACTIVE", null));
+        when(userClient.getUserByEmail("medecin@medilink.tn"))
+                .thenReturn(new UserSummary(3L, "Karim", "Medecin", "medecin@medilink.tn", "DOCTOR", "ACTIVE", null));
         when(userClient.getUserByEmail("inconnu@medilink.tn")).thenReturn(null);
 
         String body = mvc.perform(post("/api/forum/categories").header(HttpHeaders.AUTHORIZATION, bearer("moderateur-token"))
@@ -100,19 +103,37 @@ class ForumSecurityIntegrationTest {
     }
 
     @Test
-    void patientPublishesInHisOwnName() throws Exception {
-        mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("patient-token"))
-                        .contentType(MediaType.APPLICATION_JSON).content(postBody(1)))
+    void doctorPublishesInHisOwnName() throws Exception {
+        mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("medecin-token"))
+                        .contentType(MediaType.APPLICATION_JSON).content(postBody(3)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.authorId").value(1));
+                .andExpect(jsonPath("$.authorId").value(3));
     }
 
     @Test
-    void patientCannotPublishForSomeoneElse() throws Exception {
-        mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("patient-token"))
+    void doctorCannotPublishForSomeoneElse() throws Exception {
+        mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("medecin-token"))
                         .contentType(MediaType.APPLICATION_JSON).content(postBody(2)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("#1")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("#3")));
+    }
+
+    @Test
+    void patientCannotCreateADiscussionButCanReply() throws Exception {
+        mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("patient-token"))
+                        .contentType(MediaType.APPLICATION_JSON).content(postBody(1)))
+                .andExpect(status().isForbidden());
+
+        String created = mvc.perform(post("/api/forum/posts").header(HttpHeaders.AUTHORIZATION, bearer("medecin-token"))
+                        .contentType(MediaType.APPLICATION_JSON).content(postBody(3)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long postId = json.readTree(created).get("id").asLong();
+
+        mvc.perform(post("/api/forum/posts/" + postId + "/comments").header(HttpHeaders.AUTHORIZATION, bearer("patient-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"authorId\":1,\"content\":\"Merci docteur, c'est tres clair.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorId").value(1));
     }
 
     @Test

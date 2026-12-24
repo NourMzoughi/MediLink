@@ -15,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * <ul>
  *   <li>lecture (GET /api/forum/**), Swagger et actuator : publics ;</li>
  *   <li>modération et gestion des catégories : rôles MODERATOR ou ADMIN ;</li>
+ *   <li>créer une discussion : DOCTOR, MODERATOR ou ADMIN (les patients commentent et répondent) ;</li>
  *   <li>tout le reste (publier, commenter, signaler, modifier…) : jeton valide obligatoire.</li>
  * </ul>
  * forum.security.enabled=false (défaut, tests, lancement autonome) : tout est ouvert comme avant.
@@ -23,6 +24,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     static final String[] STAFF = {"MODERATOR", "ADMIN"};
+    /** Créer une discussion : médecins et modérateurs ; les patients répondent (commentaires). */
+    static final String[] AUTHORS = {"DOCTOR", "MODERATOR", "ADMIN"};
 
     @Bean
     public SecurityFilterChain forumSecurity(HttpSecurity http,
@@ -42,6 +45,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.DELETE, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .requestMatchers("/api/forum/notifications", "/api/forum/notifications/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/forum/posts").hasAnyRole(AUTHORS)
                 .requestMatchers(HttpMethod.GET, "/api/forum/**").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakJwtConverter())));

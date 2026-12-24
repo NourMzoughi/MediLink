@@ -34,6 +34,8 @@ import java.util.Map;
 public class GatewaySecurityConfig {
 
     private static final String[] STAFF = {"MODERATOR", "ADMIN"};
+    /** Créer une discussion : médecins et modérateurs ; les patients commentent. */
+    private static final String[] AUTHORS = {"DOCTOR", "MODERATOR", "ADMIN"};
 
     @Bean
     public SecurityWebFilterChain gatewaySecurity(ServerHttpSecurity http,
@@ -58,6 +60,7 @@ public class GatewaySecurityConfig {
                 .pathMatchers(HttpMethod.PUT, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .pathMatchers(HttpMethod.DELETE, "/api/forum/categories/**").hasAnyRole(STAFF)
                 .pathMatchers("/api/forum/notifications", "/api/forum/notifications/**").authenticated()
+                .pathMatchers(HttpMethod.POST, "/api/forum/posts").hasAnyRole(AUTHORS)
                 .pathMatchers(HttpMethod.GET, "/api/forum/**").permitAll()
                 .pathMatchers("/api/forum/**").authenticated()
                 .anyExchange().permitAll())
