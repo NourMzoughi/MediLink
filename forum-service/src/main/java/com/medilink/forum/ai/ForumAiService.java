@@ -180,14 +180,20 @@ public class ForumAiService {
 
     // ------------------------------------------------- API compatible OpenAI (Groq…)
     private AiDraftResponse askOpenAiCompatible(String keywords, String category, Kind kind) {
-        Map<String, Object> body = Map.of(
-                "model", apiModel,
-                "temperature", 0.6,
-                "max_tokens", 900,
-                "response_format", Map.of("type", "json_object"),
-                "messages", List.of(
-                        Map.of("role", "system", "content", SYSTEM_PROMPT),
-                        Map.of("role", "user", "content", userPrompt(keywords, category, kind))));
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("model", apiModel);
+        body.put("temperature", 0.6);
+        body.put("response_format", Map.of("type", "json_object"));
+        body.put("messages", List.of(
+                Map.of("role", "system", "content", SYSTEM_PROMPT),
+                Map.of("role", "user", "content", userPrompt(keywords, category, kind))));
+        if ("gemini".equals(apiProvider)) {
+            // les modèles Gemini récents « réfléchissent » avant de répondre : réflexion courte et place pour la réponse
+            body.put("reasoning_effort", "low");
+            body.put("max_tokens", 4096);
+        } else {
+            body.put("max_tokens", 1200);
+        }
         JsonNode response = openAi.post().uri("/chat/completions")
                 .header("Authorization", "Bearer " + apiKeyOpenAi)
                 .contentType(MediaType.APPLICATION_JSON)
