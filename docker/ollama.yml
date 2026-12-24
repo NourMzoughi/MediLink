@@ -1,0 +1,17 @@
+# Assistant IA du forum : modèle de langage local et gratuit (Ollama), sans clé API.
+#   docker compose -f docker/ollama.yml up -d
+#   docker exec medilink-ollama ollama pull qwen2.5:1.5b
+name: medilink-ollama
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: medilink-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - medilink-ollama-models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  medilink-ollama-models:

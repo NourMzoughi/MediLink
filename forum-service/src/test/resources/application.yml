@@ -104,6 +104,9 @@ forum:
     # Sans cle : generateur local (la demo fonctionne hors ligne).
     api-key: ""
     model: ${FORUM_AI_MODEL:claude-haiku-5-5}
+    # IA locale gratuite (docker/ollama.yml) utilisee quand il n'y a pas de cle Claude ; "" = desactivee
+    ollama-url: ""
+    ollama-model: ${FORUM_AI_OLLAMA_MODEL:qwen2.5:1.5b}
   notifications:
     # centre de notifications (page Notifications du front) : consomme medilink.forum.# + événements de santé
     enabled: ${FORUM_NOTIFICATIONS_ENABLED:true}

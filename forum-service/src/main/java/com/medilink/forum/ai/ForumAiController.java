@@ -29,8 +29,8 @@ public class ForumAiController {
     }
 
     @GetMapping("/status")
-    @Operation(summary = "Moteur utilisé : Claude (clé configurée) ou modèle local")
+    @Operation(summary = "Moteur utilisé : Claude (clé configurée), Ollama (local) ou modèle de secours")
     public Map<String, Object> status() {
-        return Map.of("claude", ai.claudeEnabled(), "engine", ai.claudeEnabled() ? "claude" : "modele-local");
+        return Map.of("claude", ai.claudeEnabled(), "ollama", ai.ollamaEnabled(), "engine", ai.engine());
     }
 }

@@ -42,6 +42,14 @@ spring:
               uri: lb://blood-donation-service
               predicates:
                 - Path=/api/campagnes/**
+            # assistant IA du forum : la génération (Ollama sur CPU) peut prendre jusqu'à 2 minutes
+            - id: forum-ai
+              uri: lb://forum-service
+              order: -1
+              predicates:
+                - Path=/api/forum/ai/**
+              metadata:
+                response-timeout: 150000
             - id: forum-service
               uri: lb://forum-service
               predicates:

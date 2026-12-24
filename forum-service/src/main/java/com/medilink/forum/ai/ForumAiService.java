@@ -19,10 +19,11 @@ import java.util.Map;
 /**
  * Métier avancé : assistant de rédaction IA. À partir de quelques mots, propose une publication structurée
  * (titre + message) adaptée à la catégorie du forum.
- * <ul>
- *   <li>Clé FORUM_AI_API_KEY présente : appel à l'API Claude (Anthropic, /v1/messages) ;</li>
- *   <li>sinon, ou si l'API échoue : générateur local à base de modèles (aucun réseau, la démo marche toujours).</li>
- * </ul>
+ * <ol>
+ *   <li>clé FORUM_AI_API_KEY présente : API Claude (Anthropic, /v1/messages) ;</li>
+ *   <li>sinon : modèle de langage local et gratuit Ollama (docker/ollama.yml, modèle qwen2.5:1.5b par défaut) ;</li>
+ *   <li>si aucune IA ne répond : générateur de secours à base de modèles (la démo ne tombe jamais en panne).</li>
+ * </ol>
  * Le texte n'est jamais publié automatiquement : l'utilisateur le relit, le modifie puis publie.
  */
 @Service
@@ -49,12 +50,18 @@ public class ForumAiService {
     private final String apiKey;
     private final String model;
     private final RestClient client;
+    private final String ollamaUrl;
+    private final String ollamaModel;
+    private final RestClient ollama;
 
     public ForumAiService(ForumCategoryRepository categories, ObjectMapper objectMapper,
                           @Value("${forum.ai.api-key:}") String apiKey,
                           @Value("${forum.ai.model:claude-haiku-5-5}") String model,
                           @Value("${forum.ai.base-url:https://api.anthropic.com}") String baseUrl,
-                          @Value("${forum.ai.timeout-seconds:25}") int timeoutSeconds) {
+                          @Value("${forum.ai.timeout-seconds:25}") int timeoutSeconds,
+                          @Value("${forum.ai.ollama-url:http://localhost:11434}") String ollamaUrl,
+                          @Value("${forum.ai.ollama-model:qwen2.5:1.5b}") String ollamaModel,
+                          @Value("${forum.ai.ollama-timeout-seconds:140}") int ollamaTimeoutSeconds) {
         this.categories = categories;
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
@@ -63,6 +70,21 @@ public class ForumAiService {
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(timeoutSeconds * 1_000);
         this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.ollamaUrl = ollamaUrl == null ? "" : ollamaUrl.trim();
+        this.ollamaModel = ollamaModel;
+        SimpleClientHttpRequestFactory slow = new SimpleClientHttpRequestFactory();
+        slow.setConnectTimeout(2_000);                       // Ollama absent : repli immédiat
+        slow.setReadTimeout(ollamaTimeoutSeconds * 1_000);   // génération sur CPU : jusqu'à ~2 min
+        this.ollama = this.ollamaUrl.isEmpty() ? null
+                : RestClient.builder().baseUrl(this.ollamaUrl).requestFactory(slow).build();
+    }
+
+    public boolean ollamaEnabled() {
+        return ollama != null;
+    }
+
+    public String engine() {
+        return claudeEnabled() ? "claude" : ollamaEnabled() ? "ollama" : "modele-local";
     }
 
     public boolean claudeEnabled() {
@@ -79,7 +101,14 @@ public class ForumAiService {
             try {
                 return askClaude(keywords, category, kind);
             } catch (RuntimeException ex) {
-                log.warn("API Claude indisponible ({}), brouillon généré localement", ex.getMessage());
+                log.warn("API Claude indisponible ({}), essai avec Ollama", ex.getMessage());
+            }
+        }
+        if (ollamaEnabled()) {
+            try {
+                return askOllama(keywords, category, kind);
+            } catch (RuntimeException ex) {
+                log.warn("Ollama indisponible ({}), brouillon de secours", ex.getMessage());
             }
         }
         return localDraft(keywords, category, kind);
@@ -91,8 +120,7 @@ public class ForumAiService {
                 "model", model,
                 "max_tokens", 900,
                 "system", SYSTEM_PROMPT,
-                "messages", List.of(Map.of("role", "user", "content",
-                        "Catégorie : " + category + "\nType de publication : " + kind.label + "\nMots-clés : " + keywords)));
+                "messages", List.of(Map.of("role", "user", "content", userPrompt(keywords, category, kind))));
         JsonNode response = client.post().uri("/v1/messages")
                 .header("x-api-key", apiKey)
                 .header("anthropic-version", "2023-06-01")
@@ -101,7 +129,41 @@ public class ForumAiService {
                 .retrieve()
                 .body(JsonNode.class);
         String text = response == null ? "" : response.path("content").path(0).path("text").asText("");
-        return parseClaude(text, model);
+        return withTitle(parseClaude(text, model), keywords);
+    }
+
+    /** Titre absent ou trop court dans la réponse de l'IA : on reprend les mots de l'utilisateur. */
+    private static AiDraftResponse withTitle(AiDraftResponse d, String keywords) {
+        return d.title().length() >= 5 ? d
+                : new AiDraftResponse(clean(capitalize(keywords), MAX_TITLE), d.content(), d.source(), d.model());
+    }
+
+    // ------------------------------------------------------------------ Ollama
+    private AiDraftResponse askOllama(String keywords, String category, Kind kind) {
+        Map<String, Object> body = Map.of(
+                "model", ollamaModel,
+                "stream", false,
+                "format", "json",
+                "options", Map.of("temperature", 0.6, "num_predict", 700),
+                "messages", List.of(
+                        Map.of("role", "system", "content", SYSTEM_PROMPT),
+                        Map.of("role", "user", "content", userPrompt(keywords, category, kind))));
+        JsonNode response = ollama.post().uri("/api/chat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(JsonNode.class);
+        String text = response == null ? "" : response.path("message").path("content").asText("");
+        AiDraftResponse parsed = withTitle(parseClaude(text, ollamaModel), keywords);
+        return new AiDraftResponse(parsed.title(), parsed.content(), "ollama", ollamaModel);
+    }
+
+    private static String userPrompt(String keywords, String category, Kind kind) {
+        return "Catégorie du forum : " + category + "\nType de publication : " + kind.label
+                + "\nTitre ou mots-clés écrits par l'utilisateur : " + keywords
+                + "\nRédige le message complet de cette publication (sections Contexte, "
+                + (kind == Kind.CONSEIL ? "Mon conseil" : kind == Kind.TEMOIGNAGE ? "Mon expérience" : "Ma question")
+                + ", Ce que je sais déjà, puis une phrase invitant à consulter un professionnel).";
     }
 
     /** Lit le JSON renvoyé par Claude (tolère un bloc ```json … ``` ou du texte autour). */
@@ -114,14 +176,28 @@ public class ForumAiService {
         try {
             JsonNode json = objectMapper.readTree(text.substring(start, end + 1));
             String title = clean(json.path("title").asText(""), MAX_TITLE);
-            String content = clean(json.path("content").asText(""), MAX_CONTENT);
-            if (title.length() < 5 || content.length() < 10) {
+            String content = clean(asText(json.path("content")), MAX_CONTENT);
+            if (content.length() < 10) {
                 throw new IllegalStateException("réponse IA trop courte");
             }
             return new AiDraftResponse(title, content, "claude", usedModel);
         } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
             throw new IllegalStateException("JSON IA illisible", ex);
         }
+    }
+
+    /** Les petits modèles renvoient parfois "content" en liste ou en objet de sections : on le remet en texte. */
+    private static String asText(JsonNode node) {
+        if (node.isTextual()) return node.asText();
+        StringBuilder sb = new StringBuilder();
+        if (node.isArray()) {
+            node.forEach(n -> sb.append(asText(n)).append('\n'));
+        } else if (node.isObject()) {
+            node.fields().forEachRemaining(e -> sb.append(e.getKey()).append('\n').append(asText(e.getValue())).append("\n\n"));
+        } else if (!node.isMissingNode() && !node.isNull()) {
+            sb.append(node.asText());
+        }
+        return sb.toString().trim();
     }
 
     // ---------------------------------------------------------- modèle local

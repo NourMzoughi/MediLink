@@ -20,7 +20,11 @@ class ForumAiServiceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private ForumAiService service(String key, String baseUrl) {
-        return new ForumAiService(categories, json, key, "claude-haiku-5-5", baseUrl, 5);
+        return new ForumAiService(categories, json, key, "claude-haiku-5-5", baseUrl, 5, "", "qwen2.5:1.5b", 5);
+    }
+
+    private ForumAiService ollamaService(String ollamaUrl) {
+        return new ForumAiService(categories, json, "", "claude-haiku-5-5", "http://localhost:1", 5, ollamaUrl, "qwen2.5:1.5b", 5);
     }
 
     @Test
@@ -77,5 +81,35 @@ class ForumAiServiceTest {
         // serveur arrêté -> pas d'erreur pour l'utilisateur : brouillon local
         AiDraftResponse fallback = service("cle-de-test", url).draft(new AiDraftRequest("récupération don", null, null));
         assertThat(fallback.source()).isEqualTo("modele-local");
+    }
+
+    @Test
+    void usesLocalOllamaModelWhenNoClaudeKey() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        fake.createContext("/api/chat", ex -> {
+            body.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            // petit modèle : "content" renvoyé sous forme d'objet de sections
+            byte[] out = ("{\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"title\\\":\\\"Fatigue après un don\\\","
+                    + "\\\"content\\\":{\\\"Contexte\\\":\\\"J'ai donné mon sang hier.\\\",\\\"Ma question\\\":\\\"Est-ce normal ?\\\"}}\"},\"done\":true}")
+                    .getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, out.length);
+            ex.getResponseBody().write(out);
+            ex.close();
+        });
+        fake.start();
+        String url = "http://127.0.0.1:" + fake.getAddress().getPort();
+        try {
+            AiDraftResponse d = ollamaService(url).draft(new AiDraftRequest("Fatigue après un don de sang", null, "QUESTION"));
+            assertThat(d.source()).isEqualTo("ollama");
+            assertThat(d.model()).isEqualTo("qwen2.5:1.5b");
+            assertThat(d.content()).contains("Contexte", "J'ai donné mon sang hier.", "Ma question", "Est-ce normal ?");
+            assertThat(body.get()).contains("\"format\":\"json\"", "qwen2.5:1.5b", "Fatigue après un don de sang");
+        } finally {
+            fake.stop(0);
+        }
+        // Ollama arrêté -> brouillon de secours, sans erreur pour l'utilisateur
+        assertThat(ollamaService(url).draft(new AiDraftRequest("Fatigue", null, null)).source()).isEqualTo("modele-local");
     }
 }
