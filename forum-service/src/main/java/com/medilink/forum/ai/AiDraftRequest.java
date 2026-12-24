@@ -3,13 +3,13 @@ package com.medilink.forum.ai;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Mots-clés saisis par l'utilisateur (ex. « fatigue après don de sang ») + catégorie choisie. */
+/** Titre (sujet) écrit par le médecin, ex. « Bien récupérer après un don de sang », + catégorie et type. */
 public record AiDraftRequest(
-        @NotBlank(message = "Écrivez au moins un mot-clé")
+        @NotBlank(message = "Écrivez d'abord le titre de la publication")
         @Size(max = 500, message = "500 caractères maximum")
         String keywords,
         Long categoryId,
-        /** QUESTION (défaut), CONSEIL ou TEMOIGNAGE. */
+        /** CONSEIL (défaut), PREVENTION ou FAQ. */
         String kind
 ) {
 }
