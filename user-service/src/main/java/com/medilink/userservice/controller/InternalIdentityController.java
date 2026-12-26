@@ -12,7 +12,7 @@ public class InternalIdentityController {
     private final UserProfileRepository users;
     public InternalIdentityController(UserProfileRepository users) { this.users = users; }
 
-    @GetMapping({"/internal/users/me", "/api/users/me"})
+    @GetMapping("/internal/users/me")
     public Identity me(JwtAuthenticationToken authentication) {
         var user = users.findByKeycloakId(authentication.getToken().getSubject())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -31,6 +31,15 @@ public class InternalIdentityController {
         var target = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new Lookup(target.getId(), target.getStatus().name());
     }
+
+    @GetMapping("/internal/directory/{id}")
+    public DirectoryEntry directory(@PathVariable Long id) {
+        var user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return new DirectoryEntry(id, user.getRole().name(), user.getStatus().name(),
+                user.getFirstName() + " " + user.getLastName(), user.getEmail(), user.getPhone());
+    }
+
+    public record DirectoryEntry(Long id, String role, String status, String fullName, String email, String phone) {}
 
     public record Lookup(Long id, String status) {}
 

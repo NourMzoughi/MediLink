@@ -11,10 +11,19 @@ import tn.esprit.donsang.dto.UserSummary;
  * - url fixée -> appel direct (ex. http://localhost:8081)
  */
 @FeignClient(
-        name = "user-service",
+        name = "user-service", configuration = UserClient.DirectoryHeaders.class,
         url = "${blood-donation.clients.user-service.url:}"
 )
 public interface UserClient {
+
+    class DirectoryHeaders {
+        @org.springframework.context.annotation.Bean
+        feign.RequestInterceptor directoryHeader(@org.springframework.beans.factory.annotation.Value("${medilink.directory.key:}") String key) {
+            return request -> {
+                if (!key.isBlank()) request.header("X-Directory-Key", key);
+            };
+        }
+    }
 
     @GetMapping("${blood-donation.clients.user-service.path:/api/users}/{donneurId}")
     UserSummary getUserById(@PathVariable("donneurId") Long donneurId);

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,6 +42,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Doctor profile or license number already exists")
     })
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public DoctorProfileResponse createDoctor(@Valid @RequestBody DoctorProfileRequest request) {
         UserProfile user = userProfileService.getUserById(request.getUserId());
@@ -57,6 +59,7 @@ public class DoctorProfileController {
 
     @Operation(summary = "Get all doctor profiles")
     @ApiResponse(responseCode = "200", description = "List of all doctor profiles")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping
     public List<DoctorProfileResponse> getAllDoctors() {
         return doctorProfileService.getAllDoctorProfiles()
@@ -68,6 +71,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "200", description = "Doctor profile found"),
             @ApiResponse(responseCode = "404", description = "Doctor profile not found")
     })
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/{id}")
     public DoctorProfileResponse getDoctorById(@PathVariable Long id) {
         return toResponse(doctorProfileService.getDoctorProfileById(id));
@@ -78,6 +82,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "200", description = "Doctor profile found"),
             @ApiResponse(responseCode = "404", description = "Doctor profile not found for this user")
     })
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/user/{userId}")
     public DoctorProfileResponse getDoctorByUserId(@PathVariable Long userId) {
         return toResponse(doctorProfileService.getDoctorProfileByUserId(userId));
@@ -85,6 +90,7 @@ public class DoctorProfileController {
 
     @Operation(summary = "Search doctors by specialty")
     @ApiResponse(responseCode = "200", description = "List of matching doctor profiles")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/specialty/{specialty}")
     public List<DoctorProfileResponse> getDoctorsBySpecialty(@PathVariable String specialty) {
         return doctorProfileService.getDoctorsBySpecialty(specialty)
@@ -98,6 +104,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "404", description = "Doctor profile not found"),
             @ApiResponse(responseCode = "409", description = "License number already in use")
     })
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public DoctorProfileResponse updateDoctor(@PathVariable Long id,
                                               @Valid @RequestBody DoctorProfileRequest request) {
@@ -115,6 +122,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "200", description = "Doctor profile deleted successfully"),
             @ApiResponse(responseCode = "404", description = "Doctor profile not found")
     })
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public String deleteDoctor(@PathVariable Long id) {
         doctorProfileService.deleteDoctorProfile(id);
