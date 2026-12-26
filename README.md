@@ -8,3 +8,12 @@ La Gateway commune écoute sur 9000. User utilise MySQL sur 3307 et sert les pro
 - [Démarrer la démo et suivre les requêtes](docs/DEMO_SYNCHRONE_ASYNCHRONE.md)
 - [Résultats de l’intégration User](docs/USER_SERVICE_INTEGRATION_REPORT.md)
 - [Rapport historique Event et Blood](docs/EVENT_BLOOD_INTEGRATION_REPORT.md)
+
+## Intégration Keycloak — séance 8
+
+- [Guide de démarrage pour l'équipe](docs/KEYCLOAK_TEAM_GUIDE.md)
+- [Infrastructure et realm](docs/KEYCLOAK_SETUP.md)
+- [Sécurité Gateway et Event](docs/KEYCLOAK_SECURITY_REPORT.md)
+- [Intégration Angular](docs/KEYCLOAK_ANGULAR_SETUP.md)
+- [Démonstration des quatre rôles](docs/DEMO_KEYCLOAK_ANGULAR.md)
+- [Rapport final de séance](docs/SESSION_8_FINAL_REPORT.md)
