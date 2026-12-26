@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
+import { AuthService } from './auth/auth.service';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 
 @Component({
@@ -12,4 +13,5 @@ import { SidebarComponent } from './components/sidebar/sidebar.component';
 })
 export class AppComponent {
   title = 'MediLink';
+  readonly auth = inject(AuthService);
 }

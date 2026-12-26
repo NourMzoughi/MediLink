@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -7,7 +8,7 @@ import { Appointment, CreateAppointmentPayload, AppointmentStatus } from '../mod
   providedIn: 'root'
 })
 export class AppointmentService {
-  private apiUrl = 'http://localhost:9000/api/appointments';
+  private apiUrl = environment.gateway + '/api/appointments';
 
   constructor(private http: HttpClient) {}
 

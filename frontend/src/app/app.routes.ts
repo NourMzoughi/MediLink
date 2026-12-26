@@ -4,16 +4,21 @@ import { AppointmentsHubComponent } from './components/appointments-hub/appointm
 import { DoctorAvailabilityComponent } from './components/doctor-availability/doctor-availability.component';
 import { MicroservicePlaceholderComponent } from './components/microservice-placeholder/microservice-placeholder.component';
 import { EventsComponent } from './components/events/events.component';
+import { authGuard } from './auth/auth.guard';
+import { SessionComponent } from './auth/session.component';
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'dashboard', component: DashboardComponent },
-  { path: 'appointments', component: AppointmentsHubComponent },
-  { path: 'availabilities', component: DoctorAvailabilityComponent },
-  { path: 'users', component: MicroservicePlaceholderComponent, data: { moduleKey: 'users' } },
-  { path: 'blood-donation', component: MicroservicePlaceholderComponent, data: { moduleKey: 'blood-donation' } },
-  { path: 'forum', loadComponent: () => import('./components/forum.component').then(m => m.ForumComponent) },
-  { path: 'medical-documents', component: MicroservicePlaceholderComponent, data: { moduleKey: 'medical-documents' } },
-  { path: 'notifications', component: MicroservicePlaceholderComponent, data: { moduleKey: 'notifications' } },
-  { path: 'events', component: EventsComponent },
+  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
+  { path: 'appointments', canActivate: [authGuard], component: AppointmentsHubComponent , data: { roles: ['ADMIN'] } },
+  { path: 'availabilities', canActivate: [authGuard], component: DoctorAvailabilityComponent , data: { roles: ['ADMIN'] } },
+  { path: 'users', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'users' } },
+  { path: 'blood-donation', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'blood-donation' } },
+  { path: 'forum', canActivate: [authGuard], loadComponent: () => import('./components/forum.component').then(m => m.ForumComponent) , data: { roles: ['ADMIN'] } },
+  { path: 'medical-documents', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'medical-documents' } },
+  { path: 'notifications', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'notifications' } },
+  { path: 'events/admin', component: EventsComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },
+  { path: 'events', component: EventsComponent, canActivate: [authGuard] },
+  { path: 'forbidden', component: SessionComponent, data: { forbidden: true } },
+  { path: 'signed-out', component: SessionComponent },
   { path: '**', redirectTo: 'dashboard' }
 ];

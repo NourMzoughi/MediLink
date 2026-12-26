@@ -1,0 +1,103 @@
+<div class="page-wrapper">
+  <div class="page-header">
+    <div><h1 class="page-title">Événements &amp; bénévolat</h1><p class="page-subtitle">Actions solidaires et campagnes de santé</p></div>
+    <div class="header-actions">
+      <button class="btn btn-outline" (click)="load()" [disabled]="loading || busy">Actualiser</button>
+      <button *ngIf="admin" class="btn btn-primary" (click)="newEvent()" [disabled]="busy">Créer un événement</button>
+    </div>
+  </div>
+  <p role="alert" class="event-error" *ngIf="error">{{ error }}</p>
+  <p role="status" class="event-success" *ngIf="success">{{ success }}</p>
+  <p *ngIf="loading">Chargement des événements…</p>
+
+  <section class="card" *ngIf="eventForm as form">
+    <h2>{{ eventEditId ? 'Modifier un événement' : 'Nouvel événement' }}</h2>
+    <form #eventNgForm="ngForm" (ngSubmit)="saveEvent()" class="event-form">
+      <label>Titre<input class="input-control" name="title" [(ngModel)]="form.title" required maxlength="150"></label>
+      <label>Type<select class="input-control" name="type" [(ngModel)]="form.type"><option *ngFor="let type of types" [value]="type">{{eventTypes[type]}}</option></select></label>
+      <label>Ville<input class="input-control" name="city" [(ngModel)]="form.city" required></label>
+      <label>Lieu<input class="input-control" name="location" [(ngModel)]="form.location"></label>
+      <label>Début<input class="input-control" type="datetime-local" name="startDate" [(ngModel)]="form.startDate" required></label>
+      <label>Fin<input class="input-control" type="datetime-local" name="endDate" [(ngModel)]="form.endDate" required></label>
+      <label>Capacité<input class="input-control" type="number" min="1" name="capacity" [(ngModel)]="form.capacity" required></label>
+      <label class="wide">Description<textarea class="input-control" name="description" [(ngModel)]="form.description"></textarea></label>
+      <div class="header-actions wide">
+        <button class="btn btn-primary" type="submit" [disabled]="eventNgForm.invalid || busy">Enregistrer l'événement</button>
+        <button class="btn btn-outline" type="button" (click)="eventForm=undefined">Fermer</button>
+      </div>
+    </form>
+  </section>
+
+  <section *ngIf="details as event" class="card">
+    <h2>Détails : {{event.title}}</h2>
+    <p>{{event.description}}</p><p>{{ event.city }} · {{ event.location }} · {{event.startDate | date:"dd/MM/yyyy 'à' HH:mm"}} — {{event.endDate | date:"dd/MM/yyyy 'à' HH:mm"}}</p>
+    <p>Capacité {{event.capacity}} · Statut {{statusLabels[event.status]}}</p>
+    <button class="btn btn-outline" (click)="details=undefined">Fermer les détails</button>
+  </section>
+
+  <div class="event-grid">
+    <article *ngFor="let event of events" class="card event-card">
+      <div class="event-status"><span class="status-badge" [attr.data-status]="event.status">{{statusLabels[event.status]}}</span> · {{eventTypes[event.type]}}</div>
+      <h2>{{event.title}}</h2>
+      <p>{{event.description}}</p>
+      <p class="page-subtitle">{{event.city}} · {{event.location}} · {{event.startDate | date:"dd/MM/yyyy 'à' HH:mm"}}</p>
+      <div class="header-actions">
+        <button class="btn btn-outline" (click)="showDetails(event.id)">Détails</button>
+        <button *ngIf="canRegister && event.status==='PUBLISHED'" class="btn btn-primary" [disabled]="registrationBlocked(event.id)" (click)="register(event)">{{registrationLabel(registrationStatus(event.id))}}</button>
+        <ng-container *ngIf="admin">
+          <button class="btn btn-outline" (click)="newEvent(event)" [disabled]="busy">Modifier</button>
+          <button *ngIf="event.status==='DRAFT'" class="btn btn-primary" [disabled]="busy" (click)="publish(event)">Publier</button>
+          <button *ngIf="event.status==='DRAFT' || event.status==='PUBLISHED'" class="btn btn-outline" [disabled]="busy" (click)="cancelEvent(event)">Annuler</button>
+          <button class="btn btn-outline" [disabled]="busy" (click)="newMission(event)">Créer une mission</button>
+          <button class="btn btn-outline" [disabled]="busy" (click)="deleteEvent(event)">Supprimer</button>
+        </ng-container>
+      </div>
+    </article>
+  </div>
+  <p *ngIf="!loading && !error && !events.length">Aucun événement disponible.</p>
+
+  <section class="card" *ngIf="missionForm as form">
+    <h2>{{missionEditId ? 'Modifier une mission' : 'Nouvelle mission'}} — {{eventTitle(form.eventId)}}</h2>
+    <form class="event-form" #missionNgForm="ngForm" (ngSubmit)="saveMission()">
+      <label>Titre de mission<input class="input-control" name="missionTitle" [(ngModel)]="form.title" required></label>
+      <label>Bénévoles requis<input class="input-control" type="number" min="1" name="requiredVolunteers" [(ngModel)]="form.requiredVolunteers" required></label>
+      <label>Début<input class="input-control" type="datetime-local" name="startTime" [(ngModel)]="form.startTime" required></label>
+      <label>Fin<input class="input-control" type="datetime-local" name="endTime" [(ngModel)]="form.endTime" required></label>
+      <label class="wide">Description<textarea class="input-control" name="missionDescription" [(ngModel)]="form.description"></textarea></label>
+      <div class="header-actions wide"><button class="btn btn-primary" [disabled]="busy || missionNgForm.invalid">Enregistrer la mission</button>
+        <button type="button" class="btn btn-outline" (click)="missionForm=undefined">Fermer</button></div>
+    </form>
+  </section>
+  <section *ngIf="admin || canApply" class="card">
+    <h2>Missions</h2>
+    <p *ngIf="!missions.length && !loading && !loadFailed">Aucune mission disponible.</p>
+    <div *ngFor="let mission of missions" class="event-row">
+      <div><strong>{{mission.title}}</strong><p>{{eventTitle(mission.eventId)}} · {{mission.requiredVolunteers}} places · {{mission.startTime | date:"dd/MM/yyyy 'à' HH:mm"}}</p></div>
+      <div class="header-actions">
+        <button *ngIf="canApply" class="btn btn-primary" [disabled]="applicationBlocked(mission.id)" (click)="apply(mission)">{{applicationLabel(applicationStatus(mission.id))}}</button>
+        <ng-container *ngIf="admin"><button *ngIf="eventById(mission.eventId) as event" class="btn btn-outline" (click)="newMission(event, mission)">Modifier la mission</button>
+          <button class="btn btn-outline" [disabled]="busy" (click)="deleteMission(mission)">Supprimer la mission</button></ng-container>
+      </div>
+    </div>
+  </section>
+  <section *ngIf="admin || canRegister" class="card">
+    <h2>{{admin ? 'Toutes les inscriptions' : 'Mes inscriptions'}}</h2>
+    <p *ngIf="!registrations.length && !loading && !loadFailed">Aucune inscription.</p>
+    <div class="event-row" *ngFor="let reg of registrations">
+      <div><strong>{{eventTitle(reg.eventId)}}</strong><p><span class="status-badge" [attr.data-status]="reg.status">{{statusLabels[reg.status]}}</span> <span *ngIf="admin">· Profil #{{reg.userId}}</span></p></div>
+      <div class="header-actions"><button *ngIf="admin && reg.status==='PENDING'" class="btn btn-primary" [disabled]="busy" (click)="registrationAction(reg,'confirm')">Confirmer</button>
+        <button *ngIf="reg.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="registrationAction(reg,'cancel')">Annuler l'inscription</button></div>
+    </div>
+  </section>
+  <section *ngIf="admin || canApply" class="card">
+    <h2>{{admin ? 'Toutes les candidatures' : 'Mes candidatures'}}</h2>
+    <p *ngIf="!applications.length && !loading && !loadFailed">Aucune candidature.</p>
+    <div class="event-row" *ngFor="let app of applications">
+      <div><strong>{{missionTitle(app.missionId)}}</strong><p><span class="status-badge" [attr.data-status]="app.status">{{statusLabels[app.status]}}</span> <span *ngIf="admin">· Profil #{{app.userId}}</span></p></div>
+      <div class="header-actions"><ng-container *ngIf="admin && app.status==='PENDING'">
+        <button class="btn btn-primary" [disabled]="busy" (click)="applicationAction(app,'accept')">Accepter</button>
+        <button class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'reject')">Refuser</button></ng-container>
+        <button *ngIf="app.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'cancel')">Annuler la candidature</button></div>
+    </div>
+  </section>
+</div>

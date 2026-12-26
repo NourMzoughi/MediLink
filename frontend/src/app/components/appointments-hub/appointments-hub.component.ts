@@ -109,10 +109,8 @@ import {
             <label class="field-label">👨‍⚕️ MÉDECIN</label>
             <select class="input-control" [(ngModel)]="doctorFilter" (change)="loadAppointments()">
               <option [ngValue]="null">Tous</option>
-              <option [ngValue]="1">Dr. Specialist #1</option>
-              <option [ngValue]="2">Dr. Specialist #2</option>
-              <option [ngValue]="3">Dr. Specialist #3</option>
-              <option [ngValue]="4">Dr. Specialist #4</option>
+              <option [ngValue]="0" disabled>Choisir un médecin</option>
+                <option *ngFor="let doctor of roleCtx.doctors()" [ngValue]="doctor.id">{{doctor.firstName}} {{doctor.lastName}}</option>
             </select>
           </div>
 
@@ -315,10 +313,8 @@ import {
               <div class="fg">
                 <label class="field-label">👨‍⚕️ SPÉCIALISTE (doctorId)</label>
                 <select class="input-control" [(ngModel)]="newBooking.doctorId" name="doctorId" (change)="loadDoctorSlots(newBooking.doctorId)">
-                  <option [ngValue]="1">Dr. Specialist #1 (Généraliste)</option>
-                  <option [ngValue]="2">Dr. Specialist #2 (Dermatologue)</option>
-                  <option [ngValue]="3">Dr. Specialist #3 (Pédiatre)</option>
-                  <option [ngValue]="4">Dr. Specialist #4 (Cardiologue)</option>
+                  <option [ngValue]="0" disabled>Choisir un médecin</option>
+                <option *ngFor="let doctor of roleCtx.doctors()" [ngValue]="doctor.id">{{doctor.firstName}} {{doctor.lastName}}</option>
                 </select>
               </div>
 
@@ -692,15 +688,16 @@ export class AppointmentsHubComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.roleCtx.loadDoctors();
     this.loadAppointments();
   }
 
   emptyBooking(): CreateAppointmentPayload {
     const autoPatientId =
-      this.roleCtx.currentRole() === 'PATIENT' ? this.roleCtx.currentUserId() : 101;
+      this.roleCtx.currentRole() === 'PATIENT' ? this.roleCtx.currentUserId() : 0;
     return {
       patientId: autoPatientId,
-      doctorId: 1,
+      doctorId: 0,
       appointmentDate: new Date().toISOString().slice(0, 10),
       startTime: '09:00',
       endTime: '09:30',
@@ -805,6 +802,7 @@ export class AppointmentsHubComponent implements OnInit {
   }
 
   loadDoctorSlots(doctorId: number): void {
+    if (doctorId <= 0) { this.doctorSlots = []; return; }
     this.availabilityService.getByDoctorId(doctorId).subscribe({
       next: (slots) => (this.doctorSlots = slots.filter((s) => s.isAvailable)),
       error: () => (this.doctorSlots = [])
@@ -812,6 +810,10 @@ export class AppointmentsHubComponent implements OnInit {
   }
 
   submitNewAppointment(): void {
+    if (this.newBooking.doctorId <= 0 || (this.roleCtx.currentRole() === 'ADMIN' && this.newBooking.patientId <= 0)) {
+      this.modalError = 'Sélectionnez un médecin et un patient valides.';
+      return;
+    }
     if (!this.newBooking.reason || !this.newBooking.formData.symptoms || !this.newBooking.formData.reasonForVisit) {
       this.modalError = 'Veuillez remplir le motif, les symptômes et la raison de la visite.';
       return;
