@@ -35,7 +35,7 @@ public class SecurityConfig {
             var authorities = new ArrayList<>(scopes.convert(jwt));
             var realm = jwt.getClaimAsMap("realm_access");
             if (realm != null && realm.get("roles") instanceof Collection<?> roles) {
-                for (String role : List.of("ADMIN", "PATIENT", "DOCTOR", "VOLUNTEER")) {
+                for (String role : List.of("ADMIN", "PATIENT", "DOCTOR", "VOLUNTEER", "MODERATOR")) {
                     if (roles.contains(role)) authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
                 }
             }
@@ -49,7 +49,7 @@ public class SecurityConfig {
         var cors = new org.springframework.web.cors.CorsConfiguration();
         cors.setAllowedOrigins(List.of("http://localhost:4200"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-User-Id"));
         var source = new org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return http.cors(c -> c.configurationSource(source)).csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -57,6 +57,15 @@ public class SecurityConfig {
             .authorizeExchange(a -> a
                 .pathMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                 .pathMatchers("/actuator/health").permitAll()
+                .pathMatchers(HttpMethod.GET, "/api/users/{id:[0-9]+}", "/api/doctors/**",
+                        "/api/patients/user/*", "/api/volunteers/user/*").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
+                .pathMatchers(HttpMethod.GET, "/api/patients", "/api/patients/*").hasAnyRole("ADMIN","DOCTOR")
+                .pathMatchers("/api/forum/moderation/**").hasAnyRole("ADMIN","MODERATOR")
+                .pathMatchers(HttpMethod.GET, "/api/forum/ai/status").hasAnyRole("ADMIN","MODERATOR","DOCTOR")
+                .pathMatchers(HttpMethod.POST, "/api/forum/posts", "/api/forum/ai/draft").hasAnyRole("ADMIN","MODERATOR","DOCTOR")
+                .pathMatchers(HttpMethod.GET, "/api/forum/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
+                .pathMatchers("/api/forum/categories/**").hasAnyRole("ADMIN","MODERATOR")
+                .pathMatchers("/api/forum/posts/**", "/api/forum/comments/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/users/me").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/events/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/missions/**").hasAnyRole("ADMIN","VOLUNTEER")

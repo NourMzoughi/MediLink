@@ -70,6 +70,21 @@ public class RabbitMQConfig {
         return new Declarables(queue, QueueBuilder.durable(dlq).build(), binding);
     }
 
+    /**
+     * Centre de notifications : file lue par le forum lui-même pour la page Notifications du front.
+     * Reçoit tous les événements du forum (medilink.forum.#) et les événements de santé publiés.
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = "forum.notifications", name = "enabled", havingValue = "true", matchIfMissing = true)
+    public Declarables notificationInboxTopology(TopicExchange medilinkEventsExchange, ForumProperties properties,
+            @org.springframework.beans.factory.annotation.Value("${forum.notifications.queue:medilink.forum.notifications-inbox.v1}") String queueName) {
+        Queue queue = QueueBuilder.durable(queueName).build();
+        return new Declarables(queue,
+                BindingBuilder.bind(queue).to(medilinkEventsExchange).with("medilink.forum.#"),
+                BindingBuilder.bind(queue).to(medilinkEventsExchange)
+                        .with(properties.getIntegration().getHealthEvents().getRoutingKey()));
+    }
+
     /** Messages sortants en JSON (dates ISO grâce à l'ObjectMapper de Spring Boot). */
     @Bean
     public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
