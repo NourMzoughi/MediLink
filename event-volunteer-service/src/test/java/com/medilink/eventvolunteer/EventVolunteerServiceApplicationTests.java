@@ -49,10 +49,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
+        "spring.config.import=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "medilink.outbox.poll-ms=200",
         "spring.cloud.openfeign.client.config.user-service.read-timeout=800"
@@ -71,9 +75,9 @@ class EventVolunteerServiceApplicationTests {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry properties) throws IOException {
         users = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        users.createContext("/api/users/", exchange -> {
+        users.createContext("/internal/users/", exchange -> {
             try (exchange) {
-                String id = exchange.getRequestURI().getPath().replace("/api/users/", "");
+                String id = exchange.getRequestURI().getPath().replace("/internal/users/", "");
                 if ("999".equals(id)) {
                     try {
                         Thread.sleep(1500);
@@ -98,6 +102,28 @@ class EventVolunteerServiceApplicationTests {
                 byte[] payload = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(status, payload.length);
+                exchange.getResponseBody().write(payload);
+            }
+        });
+        users.createContext("/internal/users/me", exchange -> {
+            try (exchange) {
+                String bearer = exchange.getRequestHeaders().getFirst("Authorization");
+                String identity = switch (bearer == null ? "" : bearer) {
+                    case "Bearer token" -> "{\"id\":1001,\"keycloakId\":\"admin-test\",\"role\":\"ADMIN\",\"status\":\"ACTIVE\"}";
+                    case "Bearer patient-token" -> "{\"id\":1002,\"keycloakId\":\"patient-token\",\"role\":\"PATIENT\",\"status\":\"ACTIVE\"}";
+                    case "Bearer other-patient" -> "{\"id\":1003,\"keycloakId\":\"other-patient\",\"role\":\"PATIENT\",\"status\":\"ACTIVE\"}";
+                    case "Bearer volunteer-token" -> "{\"id\":1004,\"keycloakId\":\"volunteer-token\",\"role\":\"VOLUNTEER\",\"status\":\"ACTIVE\"}";
+                    case "Bearer other-volunteer" -> "{\"id\":1005,\"keycloakId\":\"other-volunteer\",\"role\":\"VOLUNTEER\",\"status\":\"ACTIVE\"}";
+                    case "Bearer suspended" -> "{\"id\":1006,\"keycloakId\":\"suspended\",\"role\":\"PATIENT\",\"status\":\"SUSPENDED\"}";
+                    default -> null;
+                };
+                if (identity == null) {
+                    exchange.sendResponseHeaders(401, -1);
+                    return;
+                }
+                byte[] payload = identity.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, payload.length);
                 exchange.getResponseBody().write(payload);
             }
         });
@@ -183,6 +209,22 @@ class EventVolunteerServiceApplicationTests {
     }
 
     private record UserCheck(int id, int status, String code) {}
+
+    @Test
+    void serializesDuplicateSubmissionsForTheSameUser() throws Exception {
+        long event = published(2);
+        long mission = createMission(event, 2);
+        String registration = json.writeValueAsString(Map.of("eventId", event, "userId", 1001));
+        String application = json.writeValueAsString(Map.of("missionId", mission, "userId", 1001));
+        assertThat(race(() -> status(post("/api/registrations").contentType("application/json").content(registration)),
+                () -> status(post("/api/registrations").contentType("application/json").content(registration))))
+                .containsExactlyInAnyOrder(201, 409);
+        assertThat(race(() -> status(post("/api/applications").contentType("application/json").content(application)),
+                () -> status(post("/api/applications").contentType("application/json").content(application))))
+                .containsExactlyInAnyOrder(201, 409);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM event_registrations WHERE event_id=?", Long.class, event)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM volunteer_applications WHERE mission_id=?", Long.class, mission)).isEqualTo(1);
+    }
 
     @Test
     void serializesTheLastRegistrationAndVolunteerPlaces() throws Exception {
@@ -349,15 +391,46 @@ class EventVolunteerServiceApplicationTests {
         assertThat(received(id)).isZero();
     }
 
+    @Test
+    void securityRejectsAnonymousAndInsufficientRole() throws Exception {
+        assertThat(mvc.perform(get("/api/events")).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(asUser(post("/api/events").contentType("application/json").content(eventBody(2, 1002)),
+                "patient-token", "PATIENT")).isEqualTo(403);
+        assertThat(asUser(get("/api/events"), "suspended", "PATIENT")).isEqualTo(403);
+        long draft = createEvent(2);
+        assertThat(asUser(get("/api/events/{id}", draft), "patient-token", "PATIENT")).isEqualTo(403);
+    }
+
+    @Test
+    void patientAndVolunteerOwnership() throws Exception {
+        long event = published(8);
+        long registration = enroll("registrations", "eventId", event, 1002);
+        assertThat(asUser(get("/api/registrations/{id}", registration), "patient-token", "PATIENT")).isEqualTo(200);
+        assertThat(asUser(get("/api/registrations/{id}", registration), "other-patient", "PATIENT")).isEqualTo(403);
+        assertThat(asUser(patch("/api/registrations/{id}/cancel", registration), "other-patient", "PATIENT")).isEqualTo(403);
+        assertThat(asUser(patch("/api/registrations/{id}/cancel", registration), "patient-token", "PATIENT")).isEqualTo(200);
+        long mission = createMission(event, 3);
+        long application = enroll("applications", "missionId", mission, 1004);
+        assertThat(asUser(get("/api/applications/{id}", application), "volunteer-token", "VOLUNTEER")).isEqualTo(200);
+        assertThat(asUser(get("/api/applications/{id}", application), "other-volunteer", "VOLUNTEER")).isEqualTo(403);
+        assertThat(asUser(patch("/api/applications/{id}/cancel", application), "other-volunteer", "VOLUNTEER")).isEqualTo(403);
+        assertThat(asUser(patch("/api/applications/{id}/cancel", application), "volunteer-token", "VOLUNTEER")).isEqualTo(200);
+    }
+
+    private int asUser(MockHttpServletRequestBuilder request, String token, String role) throws Exception {
+        return mvc.perform(request.with(jwt().jwt(j -> j.subject(token).tokenValue(token))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role)))).andReturn().getResponse().getStatus();
+    }
+
     private JsonNode call(RequestBuilder request, int expected) throws Exception {
-        var response = mvc.perform(request).andReturn().getResponse();
+        var response = mvc.perform(((MockHttpServletRequestBuilder) request).with(jwt().jwt(j -> j.subject("admin-test")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andReturn().getResponse();
         String body = response.getContentAsString(StandardCharsets.UTF_8);
         assertThat(response.getStatus()).as(body).isEqualTo(expected);
         return body.isEmpty() ? null : json.readTree(body);
     }
 
     private int status(RequestBuilder request) throws Exception {
-        return mvc.perform(request).andReturn().getResponse().getStatus();
+        return mvc.perform(((MockHttpServletRequestBuilder) request).with(jwt().jwt(j -> j.subject("admin-test")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andReturn().getResponse().getStatus();
     }
 
     private long createEvent(int capacity) throws Exception {

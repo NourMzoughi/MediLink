@@ -1,0 +1,35 @@
+package com.medilink.gateway;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.*;
+
+@SpringBootTest(properties = {"eureka.client.enabled=false", "spring.cloud.config.enabled=false"})
+class GatewaySecurityTest {
+    @Autowired ApplicationContext context;
+
+    private WebTestClient client() {
+        return WebTestClient.bindToApplicationContext(context).apply(springSecurity()).configureClient().baseUrl("http://localhost:9000").build();
+    }
+
+    @Test void protectedWithoutToken() {
+        client().get().uri("/api/events").exchange().expectStatus().isUnauthorized();
+    }
+    @Test void patientCannotCreateEvent() {
+        client().mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))
+            .post().uri("/api/events").exchange().expectStatus().isForbidden();
+    }
+    @Test void angularPreflight() {
+        client().options().uri("/api/events").header("Origin", "http://localhost:4200")
+            .header("Access-Control-Request-Method", "GET").header("Access-Control-Request-Headers", "authorization")
+            .exchange().expectStatus().isOk().expectHeader().valueEquals("Access-Control-Allow-Origin", "http://localhost:4200");
+    }
+    @Test void untrustedOriginRejected() {
+        client().options().uri("/api/events").header("Origin", "https://example.invalid")
+            .header("Access-Control-Request-Method", "GET").exchange().expectStatus().isForbidden();
+    }
+}
