@@ -363,7 +363,7 @@ export class SidebarComponent {
   constructor(public roleCtx: RoleContextService) {}
 
   get permittedMicroservices(): SidebarServiceItem[] {
-    return this.microservices.filter(item => item.route === '/events' || this.roleCtx.auth.hasRole('ADMIN'));
+    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || this.roleCtx.auth.hasRole('ADMIN'));
   }
 
   get initials(): string {

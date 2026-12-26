@@ -16,6 +16,7 @@ export interface BusinessProfile {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly keycloak = new Keycloak(environment.keycloak);
+  readonly forumModerator = signal(false);
   readonly authenticated = signal(false);
   readonly profile = signal<BusinessProfile | null>(null);
   readonly claims = signal<{ username: string; firstName: string; lastName: string; email: string; sub: string; roles: BusinessRole[] } | null>(null);
@@ -52,6 +53,7 @@ export class AuthService {
   private readClaims(): void {
     const token = this.keycloak.tokenParsed;
     if (!token) return;
+    this.forumModerator.set(token.realm_access?.roles.includes('MODERATOR') ?? false);
     this.claims.set({
       username: token['preferred_username'] || '', firstName: token['given_name'] || '',
       lastName: token['family_name'] || '', email: token['email'] || '', sub: token.sub || '',
@@ -68,6 +70,7 @@ export class AuthService {
   async logout(): Promise<void> {
     // The adapter needs its ID token for RP-initiated logout.
     this.profile.set(null);
+    this.forumModerator.set(false);
     this.claims.set(null);
     this.authenticated.set(false);
     await this.keycloak.logout({ redirectUri: window.location.origin + '/signed-out' });
@@ -76,6 +79,7 @@ export class AuthService {
   private clearSession(): void {
     this.authenticated.set(false);
     this.profile.set(null);
+    this.forumModerator.set(false);
     this.claims.set(null);
   }
 
