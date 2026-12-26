@@ -343,7 +343,8 @@ export class SidebarComponent {
       title: 'Utilisateurs',
       subtitle: 'User Service · Profils',
       icon: '👤',
-      colorClass: 'c-blue'
+      colorClass: 'c-blue',
+      live: true
     },
     {
       route: '/appointments',

@@ -9,7 +9,7 @@ export const routes: Routes = [
   { path: 'dashboard', component: DashboardComponent },
   { path: 'appointments', component: AppointmentsHubComponent },
   { path: 'availabilities', component: DoctorAvailabilityComponent },
-  { path: 'users', component: MicroservicePlaceholderComponent, data: { moduleKey: 'users' } },
+  { path: 'users', loadComponent: () => import('./components/users/users.component').then(m => m.UsersComponent) },
   { path: 'blood-donation', component: MicroservicePlaceholderComponent, data: { moduleKey: 'blood-donation' } },
   { path: 'events', component: MicroservicePlaceholderComponent, data: { moduleKey: 'events' } },
   { path: 'forum', loadComponent: () => import('./components/forum.component').then(m => m.ForumComponent) },

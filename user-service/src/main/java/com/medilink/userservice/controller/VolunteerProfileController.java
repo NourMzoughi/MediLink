@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,6 +42,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Volunteer profile already exists for this user")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
     @PostMapping
     public VolunteerProfileResponse createVolunteer(
             @Valid @RequestBody VolunteerProfileRequest request) {
@@ -58,6 +60,7 @@ public class VolunteerProfileController {
 
     @Operation(summary = "Get all volunteer profiles")
     @ApiResponse(responseCode = "200", description = "List of all volunteer profiles")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
     @GetMapping
     public List<VolunteerProfileResponse> getAllVolunteers() {
         return volunteerProfileService.getAllVolunteerProfiles()
@@ -69,6 +72,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "200", description = "Volunteer profile found"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
     @GetMapping("/{id}")
     public VolunteerProfileResponse getVolunteerById(@PathVariable Long id) {
         return toResponse(volunteerProfileService.getVolunteerProfileById(id));
@@ -79,6 +83,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "200", description = "Volunteer profile found"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found for this user")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
     @GetMapping("/user/{userId}")
     public VolunteerProfileResponse getVolunteerByUserId(@PathVariable Long userId) {
         return toResponse(volunteerProfileService.getVolunteerProfileByUserId(userId));
@@ -90,6 +95,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "400", description = "Invalid volunteer profile data"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
     @PutMapping("/{id}")
     public VolunteerProfileResponse updateVolunteer(
             @PathVariable Long id,
@@ -108,6 +114,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "200", description = "Volunteer profile deleted successfully"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found")
     })
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public String deleteVolunteer(@PathVariable Long id) {
         volunteerProfileService.deleteVolunteerProfile(id);

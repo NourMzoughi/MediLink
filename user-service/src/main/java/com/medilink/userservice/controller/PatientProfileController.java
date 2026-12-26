@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -42,6 +43,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Patient profile already exists for this user")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'PATIENT')")
     @PostMapping
     public PatientProfileResponse createPatient(
             @Valid @RequestBody PatientProfileRequest request) {
@@ -59,6 +61,7 @@ public class PatientProfileController {
 
     @Operation(summary = "Get all patient profiles")
     @ApiResponse(responseCode = "200", description = "List of all patient profiles")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
     @GetMapping
     public List<PatientProfileResponse> getAllPatients() {
         return patientProfileService.getAllPatientProfiles()
@@ -72,6 +75,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "200", description = "Patient profile found"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'PATIENT')")
     @GetMapping("/{id}")
     public PatientProfileResponse getPatientById(@PathVariable Long id) {
         return toResponse(patientProfileService.getPatientProfileById(id));
@@ -82,6 +86,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "200", description = "Patient profile found"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found for this user")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'PATIENT')")
     @GetMapping("/user/{userId}")
     public PatientProfileResponse getPatientByUserId(@PathVariable Long userId) {
         return toResponse(patientProfileService.getPatientProfileByUserId(userId));
@@ -93,6 +98,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "400", description = "Invalid patient profile data"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found")
     })
+    @PreAuthorize("hasAnyRole('ADMIN', 'PATIENT')")
     @PutMapping("/{id}")
     public PatientProfileResponse updatePatient(
             @PathVariable Long id,
@@ -113,6 +119,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "200", description = "Patient profile deleted successfully"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found")
     })
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public String deletePatient(@PathVariable Long id) {
         patientProfileService.deletePatientProfile(id);

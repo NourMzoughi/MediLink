@@ -130,9 +130,10 @@ def main():
                SPRING_PROFILES_ACTIVE="integration" if args.service != "config-server" else "native")
     if args.service == "user-service":
         env["USER_DB_PASSWORD"] = USER_ENV.read_text().strip().split("=", 1)[1]
+        env["USER_EVENTS_ENABLED"] = "true"
     if args.service in ("event-volunteer-service", "user-service", "forum-service"):
         env["SPRING_PROFILES_ACTIVE"] = "integration,user-demo"
-    if args.service in ("event-volunteer-service", "blood-donation-service", "forum-service", "appointment-service"):
+    if args.service in ("event-volunteer-service", "blood-donation-service", "forum-service", "appointment-service", "user-service"):
         compose = json.loads(subprocess.check_output([
             "docker", "compose", "--env-file", str(args.env_file.resolve()),
             "-f", str(ROOT / "docker/docker-compose.yml"), "config", "--format", "json"
@@ -140,7 +141,9 @@ def main():
         rabbit = compose["rabbitmq"]["environment"]
         env.update(RABBITMQ_USER=rabbit["RABBITMQ_DEFAULT_USER"],
                    RABBITMQ_PASSWORD=rabbit["RABBITMQ_DEFAULT_PASS"])
-        if args.service == "appointment-service":
+        if args.service == "user-service":
+            pass
+        elif args.service == "appointment-service":
             from urllib.parse import quote
             env.update(PORT="8090", DB_HOST="127.0.0.1", DB_PORT="3308", DB_USER="rdv_demo",
                        DB_NAME="rdv_demo", DB_PASSWORD=RDV_ENV.read_text().strip().split("=", 1)[1],

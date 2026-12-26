@@ -8,8 +8,27 @@ Microservice de gestion des utilisateurs et de leurs profils (Patients, Médecin
 - Spring Boot 4.2.0
 - Spring Cloud 2026.0.0 (Config Client, Eureka Discovery Client)
 - Spring Data JPA + MariaDB / MySQL (`medilink_users`)
+- Spring AMQP / RabbitMQ (publication asynchrone sur `medilink.events`)
+- Spring Security OAuth2 Resource Server (Keycloak JWT + rôles)
 - Jakarta Validation
 - SpringDoc OpenAPI / Swagger UI (`3.2.1`)
+
+## Sécurité Keycloak (JWT & rôles)
+
+Lorsque `user.security.enabled=true` (`USER_SECURITY_ENABLED=true`), `user-service` valide les jetons JWT émis par Keycloak (`realm: medilink`, port `8180`) et applique les rôles `ADMIN`, `DOCTOR`, `PATIENT`, `VOLUNTEER` :
+- Démarrer Keycloak : `docker compose -f ../docker/keycloak-demo.yml up -d --wait`
+- Console Keycloak : `http://localhost:8180` (`admin` / `admin`)
+- Nouvel endpoint profil connecté : `GET /api/users/me` (retourne le profil correspondant au `sub` Keycloak du token)
+
+## Messagerie asynchrone (RabbitMQ)
+
+Lorsque `user.events.enabled=true` (`USER_EVENTS_ENABLED=true`), `user-service` publie des événements JSON versionnés (`schemaVersion=1`) sur l'exchange topic `medilink.events` après validation de la transaction :
+- `medilink.user.profile.created.v1` (`USER_CREATED`)
+- `medilink.user.profile.updated.v1` (`USER_UPDATED`)
+- `medilink.user.status.changed.v1` (`USER_STATUS_CHANGED`)
+- `medilink.user.profile.deleted.v1` (`USER_DELETED`)
+
+File dédiée : `medilink.notification.user.v1` (DLQ : `medilink.notification.user.v1.dlq`).
 
 ## Prérequis & ordre de démarrage
 
@@ -17,6 +36,14 @@ Microservice de gestion des utilisateurs et de leurs profils (Patients, Médecin
 2. **Eureka Server** démarré sur le port `8761` (`http://localhost:8761`)
 3. **Config Server** démarré sur le port `8888` (`http://localhost:8888/user-service/default`)
 4. **User Service** démarré sur le port `8081`
+
+## Docker
+
+Un `Dockerfile` multi-stage (Java 17) et un fichier `docker-compose.yml` autonome sont disponibles dans `user-service/` :
+```powershell
+docker build -t medilink-user-service:latest .
+docker compose up -d --build
+```
 
 ## Swagger UI
 
