@@ -17,3 +17,4 @@ La Gateway commune écoute sur 9000. User utilise MySQL sur 3307 et sert les pro
 - [Intégration Angular](docs/KEYCLOAK_ANGULAR_SETUP.md)
 - [Démonstration des quatre rôles](docs/DEMO_KEYCLOAK_ANGULAR.md)
 - [Rapport final de séance](docs/SESSION_8_FINAL_REPORT.md)
+- [Synchronisation User et Forum, droits et tests 8.12A](docs/TEAM_KEYCLOAK_SYNC_REPORT.md)

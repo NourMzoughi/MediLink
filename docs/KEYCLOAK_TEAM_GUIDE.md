@@ -34,7 +34,7 @@ Après publication de la branche sur GitHub :
 git clone <URL-du-depot>
 cd MediLink
 git fetch origin
-git switch --track origin/integration/medilink-with-keycloak
+git switch --track origin/integration/medilink-team-keycloak-sync
 git switch -c feature/mon-module
 python docker/keycloak/init.py
 docker compose --env-file docker/keycloak/.env -f docker/keycloak-compose.yml config --quiet
@@ -66,7 +66,7 @@ Les comptes fictifs sont admin.medilink (ADMIN), patient.medilink (PATIENT), doc
 
 ## Démonstration et Postman
 
-Suivre [démo Angular](DEMO_KEYCLOAK_ANGULAR.md) et [sécurité](DEMO_KEYCLOAK_SECURITY.md). ADMIN crée, publie et gère les inscriptions et les candidatures. PATIENT s'inscrit, VOLUNTEER s'inscrit et postule, DOCTOR consulte. Les cartes affichent le statut français après chaque action et F5. Blood et Forum reçoivent les événements publiés.
+Suivre [démo Angular](DEMO_KEYCLOAK_ANGULAR.md) et [sécurité](DEMO_KEYCLOAK_SECURITY.md). ADMIN crée, publie et gère les inscriptions et les candidatures. PATIENT s'inscrit, VOLUNTEER s'inscrit et postule, DOCTOR consulte. Les cartes affichent le statut français après chaque action et F5. Blood et Forum reçoivent les événements publiés. Dans Utilisateurs, ADMIN gère les profils métier. Utiliser le sub réel du realm pour une nouvelle liaison. Dans Forum Santé, DOCTOR peut publier, PATIENT et VOLUNTEER peuvent répondre. Le bouton Notifications ouvre la boîte du profil. Le brouillon IA est facultatif et reste modifiable avant publication. Les API et les options d'isolation sont détaillées dans le [rapport 8.12A](TEAM_KEYCLOAK_SYNC_REPORT.md).
 
 Importer les deux fichiers de docs/postman. Dans Postman utiliser Authorization Code avec PKCE S256, client medilink-postman, scope openid profile email, URL auth/token sous l'issuer, callback https://oauth.pstmn.io/v1/callback (ou browser-callback selon le mode). Laisser le secret vide. Utiliser Get New Access Token localement, puis GET /api/events, GET /api/users/me. Tester 401 sans jeton, 403 si rôle insuffisant. Ne pas synchroniser les jetons.
 
@@ -87,7 +87,7 @@ Si un port est occupé, identifier le processus avec Get-NetTCPConnection et doc
 
 ## Intégrer son microservice
 
-Chaque étudiant crée sa branche puis configure son resource server avec la même validation JWT que Gateway/Event. Définir ses autorisations et sa propriété métier selon ses propres règles, vérifier les accès directs, les tests 401/403, les origines CORS et les appels Feign nécessaires. Le User Service expose GET /api/users/me au profil authentifié ; utiliser son id réel pour les actions. Les routes Angular utilisent environment.gateway et HttpClient, avec les guards existants. Les autres modules doivent encore appliquer leurs politiques métier côté serveur. En production, prévoir TLS, comptes techniques, segmentation réseau et secrets gérés.
+Chaque étudiant crée sa branche puis configure son resource server avec la même validation JWT que Gateway/Event. Définir ses autorisations et sa propriété métier selon ses propres règles, vérifier les accès directs, les tests 401/403, les origines CORS et les appels Feign nécessaires. Le User Service expose GET /api/users/me au profil authentifié ; utiliser son id réel pour les actions. Les routes Angular utilisent environment.gateway et HttpClient, avec les guards existants. User et Forum appliquent leurs règles côté serveur. Les accès directs Blood et RDV restent à sécuriser. Voir la [matrice de synchronisation](TEAM_KEYCLOAK_SYNC_REPORT.md). En production, prévoir TLS, comptes techniques, segmentation réseau et secrets gérés.
 
 ## Administrateur permanent Keycloak
 
