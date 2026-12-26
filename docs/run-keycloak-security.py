@@ -21,9 +21,15 @@ import urllib.error
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 ISSUER = "http://localhost:8180/realms/medilink"
-GATEWAY = "http://127.0.0.1:9000"
-EVENT = "http://127.0.0.1:8087"
-USER = "http://127.0.0.1:8081"
+# Isolate a second stack while keeping Keycloak and browser origins unchanged.
+offset = 10000 if "--parallel" in sys.argv else 0
+
+def endpoint(port):
+    return f"http://127.0.0.1:{port + offset}"
+
+GATEWAY = endpoint(9000)
+EVENT = endpoint(8087)
+USER = endpoint(8081)
 env = dict(line.split("=", 1) for line in (ROOT / "docker/keycloak/.env").read_text().splitlines())
 suffix = secrets.token_hex(4)
 password = secrets.token_hex(24)
@@ -70,11 +76,15 @@ def service(name, port, **extra):
     jar = next((ROOT / name / "target").glob("*.jar"))
     java = Path(os.environ["JAVA_HOME"]) / "bin/java.exe"
     logfile = (logs / (name + ".log")).open("wb")
-    settings = dict(os.environ, SERVER_PORT=str(port), SERVER_BIND_ADDRESS="127.0.0.1",
-                    EUREKA_URL="http://127.0.0.1:8761/eureka/", EUREKA_ENABLED="true",
+    settings = dict(os.environ, CONFIG_IMPORT="configserver:"+endpoint(8888), SERVER_PORT=str(port + offset), SERVER_ADDRESS="127.0.0.1", SERVER_BIND_ADDRESS="127.0.0.1",
+                    EUREKA_URL=endpoint(8761)+"/eureka/", EUREKA_ENABLED="true",
                     EUREKA_INSTANCE_HOSTNAME="127.0.0.1", EUREKA_INSTANCE_IP_ADDRESS="127.0.0.1",
                     EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS="5", **extra)
-    proc = subprocess.Popen([str(java), "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
+    if name == "forum-service" and offset:
+        settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
+    if name in ("eureka-server", "config-server"):
+        settings.pop("CONFIG_IMPORT")
+    proc = subprocess.Popen([str(java), "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), cwd=ROOT / name)
     processes.append(proc)
     print("Starting", name, flush=True)
@@ -118,12 +128,13 @@ def login(role):
 try:
     for port in (9000,8087,8081,8084,8085,8761,8888,15435,13309,15675) + ((8090,13310,4200) if angular_demo else ()):
         with socket.socket() as sock:
-            assert sock.connect_ex(("127.0.0.1",port)) != 0, f"Port occupied: {port}"
-    pg = container("pg", "-p","127.0.0.1:15435:5432","-e","POSTGRES_USER=demo","-e","POSTGRES_PASSWORD="+password,
+            sock.settimeout(0.3)
+            assert sock.connect_ex(("127.0.0.1",port+offset)) != 0, f"Port occupied: {port}"
+    pg = container("pg", "-p",f"127.0.0.1:{15435+offset}:5432","-e","POSTGRES_USER=demo","-e","POSTGRES_PASSWORD="+password,
                    "-e","POSTGRES_DB=events","postgres:17-alpine")
-    mysql = container("mysql","-p","127.0.0.1:13309:3306","-e","MYSQL_DATABASE=users_demo","-e","MYSQL_USER=demo",
+    mysql = container("mysql","-p",f"127.0.0.1:{13309+offset}:3306","-e","MYSQL_DATABASE=users_demo","-e","MYSQL_USER=demo",
                       "-e","MYSQL_PASSWORD="+password,"-e","MYSQL_RANDOM_ROOT_PASSWORD=yes","mysql:8.0")
-    rabbit = container("rabbit","-p","127.0.0.1:15675:5672","-e","RABBITMQ_DEFAULT_USER=demo","-e",
+    rabbit = container("rabbit","-p",f"127.0.0.1:{15675+offset}:5672","-e","RABBITMQ_DEFAULT_USER=demo","-e",
                        "RABBITMQ_DEFAULT_PASS="+password,"rabbitmq:4.2-management")
     def healthy(name, *args):
         return subprocess.run(["docker","exec",name,*args], stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
@@ -132,37 +143,41 @@ try:
     wait(lambda: healthy(mysql,"mysql","-h","127.0.0.1","-udemo","-p"+password,"users_demo","-e","SELECT 1"),120)
     wait(lambda: healthy(rabbit,"rabbitmq-diagnostics","-q","ping"),120)
     if angular_demo:
-        rdv = container("rdv", "-p","127.0.0.1:13310:3306","-e","MYSQL_DATABASE=rdv_demo","-e","MYSQL_USER=demo",
+        rdv = container("rdv", "-p",f"127.0.0.1:{13310+offset}:3306","-e","MYSQL_DATABASE=rdv_demo","-e","MYSQL_USER=demo",
                         "-e","MYSQL_PASSWORD="+password,"-e","MYSQL_RANDOM_ROOT_PASSWORD=yes","mysql:8.0")
         wait(lambda: healthy(rdv,"mysql","-h","127.0.0.1","-udemo","-p"+password,"rdv_demo","-e","SELECT 1"),120)
     roles = ["ADMIN","PATIENT","DOCTOR","VOLUNTEER"]
     identities = {role: login(role) for role in roles}
+    print("Logs:", logs, flush=True)
     print("Four PKCE logins OK",flush=True)
     service("eureka-server",8761)
-    wait(lambda: call("http://127.0.0.1:8761","/eureka/apps") is not None)
+    wait(lambda: call(endpoint(8761),"/eureka/apps") is not None)
     service("config-server",8888)
-    wait(lambda: call("http://127.0.0.1:8888","/event-volunteer-service/default")["propertySources"])
-    service("user-service",8081, SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:13309/users_demo?allowPublicKeyRetrieval=true&sslMode=DISABLED",
-            SPRING_DATASOURCE_USERNAME="demo", USER_DB_PASSWORD=password)
-    wait(lambda: isinstance(call(USER,"/api/users"),list))
+    wait(lambda: call(endpoint(8888),"/event-volunteer-service/default")["propertySources"])
+    directory_key = secrets.token_urlsafe(32)
+    mq = dict(RABBITMQ_HOST="127.0.0.1",RABBITMQ_PORT=str(15675+offset),RABBITMQ_USER="demo",RABBITMQ_PASSWORD=password)
+    admin = identities["ADMIN"][0]
+    service("user-service",8081, SPRING_DATASOURCE_URL=f"jdbc:mysql://127.0.0.1:{13309+offset}/users_demo?allowPublicKeyRetrieval=true&sslMode=DISABLED",
+            SPRING_DATASOURCE_USERNAME="demo", USER_DB_PASSWORD=password, USER_EVENTS_ENABLED="true",
+            MEDILINK_DIRECTORY_KEY=directory_key, **mq)
+    wait(lambda: isinstance(call(USER,"/api/users",token=admin),list))
     ids = {}
     for role,(token,sub) in identities.items():
         ids[role] = call(USER,"/api/users","POST",dict(keycloakId=sub,firstName="Demo",lastName=role,
-                    email=role.lower()+"@example.invalid",role=role,status="ACTIVE"))["id"]
+                    email=role.lower()+"@example.invalid",role=role,status="ACTIVE"),token=admin)["id"]
         assert call(USER,"/internal/users/me",token=token)["id"]==ids[role]
-    mq = dict(RABBITMQ_HOST="127.0.0.1",RABBITMQ_PORT="15675",RABBITMQ_USER="demo",RABBITMQ_PASSWORD=password)
-    service("event-volunteer-service",8087,EVENT_DB_URL="jdbc:postgresql://127.0.0.1:15435/events",EVENT_DB_USER="demo",POSTGRES_PASSWORD=password,**mq)
-    service("blood-donation-service",8085,DB_URL="jdbc:h2:mem:security;DB_CLOSE_DELAY=-1",DB_USERNAME="sa",DB_PASSWORD="",SEED_DATA="false",USER_VALIDATION_ENABLED="true",**mq)
-    service("forum-service",8084,DB_URL="jdbc:postgresql://127.0.0.1:15435/forum",DB_USERNAME="demo",DB_PASSWORD=password,FORUM_EVENTS_ENABLED="true",FORUM_HEALTH_EVENTS_ENABLED="true",USER_VALIDATION_ENABLED="true",**mq)
+    service("event-volunteer-service",8087,EVENT_DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/events",EVENT_DB_USER="demo",POSTGRES_PASSWORD=password,**mq)
+    service("blood-donation-service",8085,DB_URL="jdbc:h2:mem:security;DB_CLOSE_DELAY=-1",DB_USERNAME="sa",DB_PASSWORD="",SEED_DATA="false",USER_SERVICE_PATH="/internal/directory",MEDILINK_DIRECTORY_KEY=directory_key,USER_VALIDATION_ENABLED="true",**mq)
+    service("forum-service",8084,DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/forum",DB_USERNAME="demo",DB_PASSWORD=password,FORUM_EVENTS_ENABLED="true",FORUM_HEALTH_EVENTS_ENABLED="true",USER_VALIDATION_ENABLED="true",**mq)
     if angular_demo:
-        rdv_env = dict(os.environ, PORT="8090", DB_HOST="127.0.0.1", DB_PORT="13310", DB_USER="demo",
-                       DB_NAME="rdv_demo", DB_PASSWORD=password, USER_SERVICE_URL=USER+"/api/users",
-                       EUREKA_SERVER_HOST="127.0.0.1", RABBITMQ_URL="amqp://demo:"+password+"@127.0.0.1:15675")
+        rdv_env = dict(os.environ, PORT=str(8090+offset), DB_HOST="127.0.0.1", DB_PORT=str(13310+offset), DB_USER="demo",
+                       DB_NAME="rdv_demo", DB_PASSWORD=password, USER_SERVICE_URL=USER+"/internal/directory", MEDILINK_DIRECTORY_KEY=directory_key,
+                       EUREKA_SERVER_HOST="127.0.0.1", EUREKA_SERVER_PORT=str(8761+offset), RABBITMQ_URL="amqp://demo:"+password+f"@127.0.0.1:{15675+offset}")
         with (logs/"appointment-service.log").open("wb") as output:
             processes.append(subprocess.Popen(["node", "dist/server.js"], cwd=ROOT/"appointment-service",
                 env=rdv_env, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
-        wait(lambda: isinstance(call("http://127.0.0.1:8090","/api/appointments"),list))
+        wait(lambda: isinstance(call(endpoint(8090),"/api/appointments"),list))
     service("api-gateway",9000)
     admin=identities["ADMIN"][0]
     patient=identities["PATIENT"][0]
@@ -177,8 +192,8 @@ try:
         call(GATEWAY,"/api/users/me",expected=401)
         call(GATEWAY,"/api/users",token=patient,expected=403)
         print("Gateway current profiles and RDV verified",flush=True)
-    wait(lambda: isinstance(call("http://127.0.0.1:8085","/api/campagnes"),list),180)
-    wait(lambda: isinstance(call("http://127.0.0.1:8084","/api/forum/categories"),list),180)
+    wait(lambda: isinstance(call(endpoint(8085),"/api/campagnes"),list),180)
+    wait(lambda: isinstance(call(endpoint(8084),"/api/forum/categories",token=admin),list),180)
     for base in (GATEWAY,EVENT):
         call(base,"/api/events",expected=401)
         call(base,"/api/events",token="invalid",expected=401)
@@ -205,23 +220,47 @@ try:
     call(GATEWAY,f"/api/applications/{app}/cancel","PATCH",token=volunteer)
     call(GATEWAY,f"/api/registrations/{reg}/cancel","PATCH",token=patient)
     # Change only the isolated fictitious profile to exercise fail-closed status checks.
-    original=call(USER,f"/api/users/{ids['PATIENT']}")
+    original=call(USER,f"/api/users/{ids['PATIENT']}",token=admin)
     for status in ("INACTIVE","SUSPENDED","ACTIVE"):
         original["status"]=status
-        call(USER,f"/api/users/{ids['PATIENT']}","PUT",original)
+        call(USER,f"/api/users/{ids['PATIENT']}","PUT",original,token=admin)
         call(EVENT,"/api/events",token=patient,expected=200 if status=="ACTIVE" else 403)
     print("Gateway, Event, User ownership, DRAFT and roles OK",flush=True)
-    wait(lambda: any(c.get("sourceEventId")==e for c in call("http://127.0.0.1:8085","/api/campagnes")),60)
-    wait(lambda: body["title"] in json.dumps(call("http://127.0.0.1:8084","/api/forum/posts")),60)
+    wait(lambda: any(c.get("sourceEventId")==e for c in call(endpoint(8085),"/api/campagnes")),60)
+    wait(lambda: body["title"] in json.dumps(call(endpoint(8084),"/api/forum/posts",token=admin)),60)
     print("Blood and Forum received publication",flush=True)
+    forum = endpoint(8084)
+    call(USER, "/api/users", expected=401)
+    call(USER, "/api/users", token=patient, expected=403)
+    call(USER, "/internal/directory/"+str(ids["PATIENT"]), expected=401)
+    assert call(USER, "/internal/directory/"+str(ids["PATIENT"]), headers={"X-Directory-Key":directory_key})["status"] == "ACTIVE"
+    for base in (forum, GATEWAY):
+        call(base, "/api/forum/posts", expected=401)
+        call(base, "/api/forum/posts", "POST", {}, patient, 403)
+        call(base, "/api/forum/ai/draft", "POST", {}, volunteer, 403)
+        call(base, "/api/forum/notifications?userId="+str(ids["DOCTOR"]), token=patient, expected=403)
+    settings = call(GATEWAY, "/api/forum/settings", token=volunteer)
+    assert settings["configSource"] == "config-server" and settings["eventsEnabled"]
+    call(GATEWAY, "/api/users/"+str(ids["PATIENT"]), token=patient)
+    call(GATEWAY, "/api/users/"+str(ids["DOCTOR"]), token=patient, expected=403)
+    call(GATEWAY, "/api/forum/posts", token=volunteer)
+    category = call(GATEWAY, "/api/forum/categories", token=doctor)[0]["id"]
+    discussion = call(GATEWAY, "/api/forum/posts", "POST",
+                      dict(categoryId=category, authorId=ids["DOCTOR"], title="Forum "+suffix,
+                           content="Discussion fictive de validation"), doctor, 201)
+    call(GATEWAY, f"/api/forum/posts/{discussion['id']}/comments", "POST",
+         dict(authorId=ids["PATIENT"], content="Réponse fictive"), patient, 201)
+    wait(lambda: any(n.get("postId")==discussion["id"] for n in call(GATEWAY,
+         "/api/forum/notifications?userId="+str(ids["DOCTOR"]), token=doctor)), 45)
+    print("Forum role checks, notifications and direct access OK",flush=True)
     call(GATEWAY,"/api/events","OPTIONS",headers={"Origin":"http://localhost:4200","Access-Control-Request-Method":"GET","Access-Control-Request-Headers":"authorization"})
     print("CORS OK",flush=True)
     if angular_demo:
         with (logs/"angular.log").open("wb") as output:
             processes.append(subprocess.Popen(["node", "node_modules/@angular/cli/bin/ng.js", "serve",
-                "--host", "localhost", "--port", "4200"], cwd=ROOT/"frontend", stdout=output,
+                "--host", "localhost", "--port", str(4200+offset)], cwd=ROOT/"frontend", stdout=output,
                 stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
-        wait(lambda: http.urlopen("http://localhost:4200", timeout=5).status==200,120)
+        wait(lambda: http.urlopen(f"http://localhost:{4200+offset}", timeout=5).status==200,120)
         print("Angular ready",flush=True)
     if "--background" in sys.argv:
         print("Fictitious profile IDs:", ids, flush=True)

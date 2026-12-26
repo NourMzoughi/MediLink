@@ -17,7 +17,10 @@ let expectedHttpErrors = 0;
 let refreshes = 0;
 
 async function run() {
-  const browser = await chromium.launch({ headless: true });
+  const args = process.argv.includes('--parallel')
+    ? ['--host-resolver-rules=MAP localhost:4200 localhost:14200, MAP localhost:9000 127.0.0.1:19000']
+    : [];
+  const browser = await chromium.launch({ headless: true, args });
   const page = await browser.newPage();
   await page.clock.install();
   page.on('request', request => {
@@ -45,7 +48,10 @@ async function run() {
   const jwtClaims = () => JSON.parse(Buffer.from(currentToken.split('.')[1], 'base64url').toString('utf8'));
   async function login(role, route='/events') {
     stage = 'login ' + role;
-    await page.goto(app + route);
+    const navigation = await page.goto(app + route);
+    if (process.argv.includes('--parallel') && new URL(navigation.url()).origin === app) {
+      assert.equal((await navigation.serverAddr()).port, 14200);
+    }
     await visible(page.locator('#username'));
     assert.equal(new URL(page.url()).origin, new URL(issuer).origin);
     await page.locator('#username').fill(role.toLowerCase()+'.medilink');
@@ -72,6 +78,17 @@ async function run() {
   }
   try {
     await login('ADMIN');
+    stage = 'Forum configuration and stack isolation';
+    if (process.argv.includes('--parallel')) {
+      const check = await response('GET','/api/events',()=>click('Actualiser'));
+      assert.equal((await check.serverAddr()).port,19000);
+    }
+    const settings = await page.evaluate(async ({gateway, token}) => {
+      const response = await fetch(gateway+'/api/forum/settings',{headers:{Authorization:'Bearer '+token}});
+      return response.json();
+    }, {gateway,token:currentToken});
+    assert.equal(settings.configSource, 'config-server');
+    assert.equal(settings.eventsEnabled, true);
     stage = 'responsive layout';
     await page.setViewportSize({width:390,height:844});
     const sidebarWidth = (await page.locator('.sidebar').boundingBox()).width;
@@ -129,6 +146,13 @@ async function run() {
     await visible(page.getByRole('heading',{name:new RegExp(title)}));
     console.log('PASS',stage);
 
+    stage = 'ADMIN users and forum';
+    await page.goto(app+'/users');
+    await visible(page.getByRole('heading',{name:'Utilisateurs & Profils'}));
+    await visible(page.getByText('patient@example.invalid',{exact:true}));
+    await click('Mon profil');
+    await visible(page.getByText(/Profil connecté/));
+    console.log('PASS',stage);
     stage = 'ADMIN reload and RDV';
     await page.goto(app+'/dashboard');
     await visible(page.getByRole('heading',{name:'Administration MediLink'}));
@@ -144,7 +168,40 @@ async function run() {
     assert.equal(await page.locator('article.event-card').count(),0);
     console.log('PASS',stage);
 
+    await login('DOCTOR');
+    stage = 'DOCTOR forum and optional AI';
+    const topic = 'Discussion fictive ' + Date.now();
+    await page.goto(app+'/forum');
+    await click('Nouvelle discussion');
+    await page.getByLabel('Catégorie').selectOption({index:0});
+    await page.getByLabel('Titre',{exact:true}).fill(topic);
+    if (process.argv.includes('--parallel')) {
+      await click('Proposer un brouillon IA');
+      await visible(page.getByText(/Assistant non configuré/));
+    }
+    await page.getByLabel('Contenu').fill('Message fictif de validation');
+    await click('Publier la discussion');
+    await visible(page.getByRole('heading',{name:topic}));
+    console.log('PASS',stage);
+    await logout();
+
     await login('PATIENT');
+    stage = 'PATIENT forum';
+    await page.goto(app+'/forum');
+    const discussion = page.locator('article').filter({hasText:topic});
+    await visible(discussion);
+    assert.equal(await page.getByRole('button',{name:'Nouvelle discussion'}).count(),0);
+    await discussion.getByRole('button',{name:/Réponses/}).click();
+    await discussion.getByLabel('Votre réponse').fill('Réponse fictive de validation');
+    await discussion.getByRole('button',{name:'Répondre'}).click();
+    await visible(discussion.getByText('Réponse fictive de validation',{exact:true}));
+    await page.getByRole('button',{name:'Notifications',exact:true}).click();
+    await visible(page.getByRole('heading',{name:'Notifications du forum'}));
+    await page.goto(app+'/users');
+    await page.waitForURL(app+'/forbidden');
+    await page.goto(app+'/events');
+    await visible(eventCard(title));
+    console.log('PASS',stage);
     stage = 'PATIENT read and enrollment';
     assert.equal(await page.getByRole('button',{name:'Créer un événement'}).count(),0);
     assert.equal(await page.getByRole('button',{name:'Publier'}).count(),0);
@@ -302,6 +359,6 @@ async function run() {
 }
 run().catch(error => {
   // Never print Playwright call logs, headers, form data or tokens.
-  console.error('FAIL',stage,error.name);
+  console.error('FAIL',stage,error.name,error.stack?.match(/keycloak-browser.cjs:\d+/)?.[0]);
   process.exitCode=1;
 });
