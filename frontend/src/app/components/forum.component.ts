@@ -84,8 +84,15 @@ interface Discussion {
       <header class="page-header">
         <div><h1 class="page-title">Forum Santé</h1><p class="page-subtitle">Discussions de la communauté MediLink</p></div>
         <div class="header-actions">
-          <button class="btn btn-outline" (click)="notifications()" [disabled]="busy">Notifications</button>
-          <span class="new-badge" *ngIf="unread > 0" aria-live="polite">{{unread}} nouvelle{{unread > 1 ? 's' : ''}}</span>
+          <!-- cloche de notifications : le nom accessible reste « Notifications » (tests Playwright de l'équipe) -->
+          <button type="button" class="bell" aria-label="Notifications" (click)="inbox ? closeInbox() : notifications()" [disabled]="busy"
+                  [title]="unread ? unread + ' nouvelle(s) notification(s)' : 'Notifications'">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false">
+              <path fill="#0ea5e9" d="M12 2.5a1.6 1.6 0 0 1 1.6 1.6v.6a6.4 6.4 0 0 1 4.8 6.2v4.3l1.9 2.6a.9.9 0 0 1-.7 1.4H4.4a.9.9 0 0 1-.7-1.4l1.9-2.6v-4.3a6.4 6.4 0 0 1 4.8-6.2v-.6A1.6 1.6 0 0 1 12 2.5Z"/>
+              <path fill="#0ea5e9" d="M9.3 20.4h5.4a2.7 2.7 0 0 1-5.4 0Z"/>
+            </svg>
+            <span class="bell-count" *ngIf="unread > 0" aria-hidden="true">{{unread > 9 ? '9+' : unread}}</span>
+          </button>
           <button class="btn btn-outline" *ngIf="isStaff" (click)="toggleModeration()" [disabled]="busy">🛡️ Modération IA<span *ngIf="stats?.flagged"> ({{stats?.flagged}})</span></button>
           <button class="btn btn-primary" *ngIf="canPublish" (click)="writing = !writing">Nouvelle discussion</button>
         </div>
@@ -193,7 +200,13 @@ interface Discussion {
     .flagged-head { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     blockquote { margin:8px 0; padding:8px 12px; background:#f9fafb; border-radius:6px; white-space:pre-wrap; }
     .muted { color:#6b7280; } .small { font-size:.82rem; }
-    .new-badge { background:#dc2626; color:#fff; border-radius:999px; padding:2px 10px; font-size:.8rem; font-weight:700; align-self:center; }
+    .bell { position:relative; display:inline-flex; align-items:center; justify-content:center; width:46px; height:46px;
+            border-radius:12px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; transition:transform .15s; }
+    .bell:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 2px 8px rgba(14,165,233,.25); }
+    .bell:disabled { opacity:.6; cursor:default; }
+    .bell-count { position:absolute; top:-7px; right:-7px; min-width:22px; height:22px; padding:0 5px; border-radius:999px;
+                  background:#e11d2e; color:#fff; font-size:.75rem; font-weight:800; line-height:22px; text-align:center;
+                  border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.25); }
     .notif { display:flex; gap:10px; align-items:flex-start; border-bottom:1px solid #f3f4f6; padding:6px 0; }
     .notif p { margin:2px 0; } .notif-icon { font-size:1.2rem; }
     .notif-new { background:#eff6ff; border-radius:6px; padding-left:6px; }
