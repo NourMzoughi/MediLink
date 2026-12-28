@@ -49,11 +49,16 @@ def login(role):
     action = html.unescape(re.search(r'<form[^>]+action="([^"]+)"', page)[1])
     data = url.urlencode(dict(username=role.lower() + ".medilink", password=env["DEMO_" + role + "_PASSWORD"])).encode()
     try:
-        browser.open(http.Request(action, data, headers={"Origin": "http://localhost:8180"}), timeout=10)
+        # cookie de session ajoute a la main (le CookieJar Python ignore parfois les cookies de « localhost »)
+        browser.open(http.Request(action, data, headers={"Cookie": "; ".join(c.name + "=" + c.value for c in jar),
+                                                         "Origin": "http://localhost:8180"}), timeout=10)
         raise AssertionError("pas de redirection après la connexion")
     except urllib.error.HTTPError as e:
         dest = e.headers["Location"]
-    code = url.parse_qs(url.urlsplit(dest).query)["code"][0]
+    query = url.parse_qs(url.urlsplit(dest).query)
+    if "code" not in query:
+        raise AssertionError("connexion Keycloak refusee pour " + role + " : " + dest[:200])
+    code = query["code"][0]
     data = url.urlencode(dict(grant_type="authorization_code", client_id="medilink-postman", redirect_uri=callback,
                               code=code, code_verifier=verifier)).encode()
     return json.load(http.urlopen(ISSUER + "/protocol/openid-connect/token", data, timeout=10))["access_token"]
