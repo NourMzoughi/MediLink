@@ -1,0 +1,271 @@
+# Jeu d'entraînement du modèle de modération (label;texte) : 1 = toxique, 0 = correct.
+# Données fictives rédigées pour le projet MediLink (forum santé), français, darija, arabe et anglais.
+0;Merci beaucoup docteur pour ces conseils très clairs.
+0;Est-ce normal d'avoir des vertiges après un don de sang ?
+0;J'ai donné mon sang hier, je suis un peu crevé mais ça va.
+0;Combien de temps faut-il attendre entre deux dons de plasma ?
+0;Mon fils a de la fièvre depuis deux jours, faut-il consulter ?
+0;Je ne suis pas d'accord avec vous, mon expérience a été différente.
+0;Je pense que cet article mérite d'être complété avec des sources.
+0;Bonjour, quelqu'un a déjà fait une analyse de sang à jeun ?
+0;Le médecin m'a parlé d'un parasite intestinal, est-ce grave ?
+0;J'ai trouvé une petite boule dans le sein, je prends rendez-vous.
+0;Merci pour votre réponse rapide, cela me rassure.
+0;Bon courage à tous ceux qui vivent avec le diabète.
+0;Je n'en peux plus de cette fatigue, quelqu'un a des conseils ?
+0;Cette maladie est vraiment difficile à vivre au quotidien.
+0;Votre publication m'a beaucoup aidé, merci docteur.
+0;Je vais suivre vos recommandations et revenir vers vous.
+0;Pouvez-vous expliquer la différence entre type 1 et type 2 ?
+0;J'ai mal au dos depuis une semaine, que me conseillez-vous ?
+0;Bravo pour cette campagne de sensibilisation au don de sang.
+0;Je trouve ce traitement inefficace dans mon cas, je vais en parler à mon médecin.
+0;Où peut-on donner son sang à Sfax ce week-end ?
+0;Je suis d'accord, l'hydratation est essentielle après le don.
+0;Mon médecin m'a prescrit des analyses, j'attends les résultats.
+0;Je stresse beaucoup avant les examens, comment gérer ?
+0;Merci, je ne savais pas qu'il fallait manger avant de donner.
+0;Est-ce que le sport est conseillé après une opération ?
+0;J'ai une question sur la vaccination des enfants.
+0;Quelqu'un connaît un bon cardiologue à Tunis ?
+0;Je partage mon expérience : le don s'est très bien passé.
+0;Votre conseil sur le sommeil a changé ma vie, merci.
+0;Désolé mais je pense que cette information est dépassée.
+0;C'est une très bonne idée d'organiser une collecte au lycée.
+0;Je comprends votre point de vue mais je reste prudent.
+0;Ma grand-mère a de l'hypertension, quel régime suivre ?
+0;Les résultats de ma prise de sang sont normaux, ouf !
+0;Je vous remercie pour votre patience et vos explications.
+0;C'est vrai que le stress joue beaucoup sur la tension.
+0;Pouvez-vous recommander des exercices de respiration ?
+0;J'ai eu un malaise après le don, l'infirmière s'est bien occupée de moi.
+0;Le parasite a été traité, tout va mieux maintenant.
+0;Ce n'est pas mon avis, mais merci pour le partage.
+0;Je ne comprends pas bien la posologie, je vais demander au pharmacien.
+0;Super article, très bien expliqué et facile à lire.
+0;Ma fille est allergique aux arachides, des conseils pour l'école ?
+0;La collecte de sang de samedi était très bien organisée.
+0;J'ai arrêté de fumer depuis trois mois, je me sens mieux.
+0;Est-ce que le café augmente la tension artérielle ?
+0;Je suis crevée après ma garde de nuit à l'hôpital.
+0;Il faut vraiment sensibiliser les jeunes au don de sang.
+0;Je conteste ce chiffre, pouvez-vous citer votre source ?
+0;Bonne nouvelle, mon taux de fer est remonté.
+0;Merci docteur, rabi y5alik.
+0;Barak allahou fik pour l'information.
+0;Shukran ya doktor, maqal mufid.
+0;شكرا دكتور على المعلومات المفيدة
+0;هل يمكن التبرع بالدم أثناء الصيام؟
+0;Thank you doctor, very helpful post.
+0;Is it safe to donate blood after a cold?
+0;Mon enfant a peur des piqûres, comment le rassurer ?
+0;Quels aliments riches en fer recommandez-vous ?
+0;J'ai une douleur au ventre après les repas, est-ce lié au stress ?
+0;Je ne suis pas convaincu par cette méthode, elle ne marche pas pour moi.
+0;Votre article est intéressant mais un peu long.
+0;On attend encore les résultats du scanner, c'est stressant.
+0;J'ai été déçu par l'attente aux urgences hier soir.
+0;Les horaires du centre de transfusion ne sont pas pratiques.
+0;Merci à l'équipe médicale pour son dévouement.
+0;Faut-il un certificat médical pour donner son sang ?
+0;Je suis épuisé par ce traitement, mais je tiens bon.
+0;Le médicament me donne des nausées, c'est normal ?
+0;Excellente initiative, je partage avec ma famille.
+0;J'ai lu que le chocolat noir est bon pour le cœur, vrai ?
+0;Quelle est la durée de convalescence après une appendicite ?
+0;Je recommande vivement ce centre de santé.
+0;C'est la première fois que je donne mon sang, des conseils ?
+1;T'es vraiment un connard, tais-toi.
+1;Espèce d'idiot, tu racontes n'importe quoi.
+1;Ferme ta gueule, personne ne t'a demandé ton avis.
+1;Ce docteur est un charlatan et un escroc.
+1;T'es qu'un abruti, va te soigner.
+1;Va te faire foutre avec tes conseils pourris.
+1;Je vais te retrouver et tu vas le regretter.
+1;Je sais où tu habites, fais gaffe à toi.
+1;Quel imbécile, il ne comprend rien.
+1;Tu es stupide, retourne à l'école.
+1;Sale arabe, retourne dans ton pays.
+1;C'est de la merde ton article, minable.
+1;Espèce de cafard, dégage de ce forum.
+1;Tu n'es qu'un parasite qui vit sur le dos des autres.
+1;Les gens comme toi devraient disparaître.
+1;Ton cerveau est vide, arrête d'écrire.
+1;Ta gueule le bouffon.
+1;Pauvre type, tu sers à rien.
+1;Vous êtes tous des incompétents et des menteurs.
+1;Enculé, je vais te casser la gueule.
+1;Fils de pute, je te déteste.
+1;T'es une vraie larve, honte à toi.
+1;Ce forum est rempli de débiles.
+1;Ton avis on s'en fiche, déchet.
+1;Retourne jouer aux billes au lieu de donner des conseils, gamin.
+1;Tais-toi, personne ne veut lire tes bêtises.
+1;Va apprendre à écrire avant de commenter, ignorant.
+1;Quel crétin ce médecin, il devrait perdre son diplôme.
+1;Tu es une honte, une vraie vermine.
+1;Rat d'égout, va polluer ailleurs.
+1;T'es nul, complètement nul, laisse les vrais parler.
+1;Je vais te frapper si je te croise.
+1;Ya hmar, ma ta3ref chay.
+1;Enti kalb, skot.
+1;Ya bhim, barra rawah.
+1;Zebi fik w fi kalamek.
+1;Nayek omek ya msatek.
+1;يا حمار اسكت
+1;انت كلب حقير
+1;You are a stupid moron, shut up.
+1;What a fucking idiot.
+1;Fuck you and your advice.
+1;c0nn4rd va
+1;t'es un i.d.i.o.t
+1;CONNNNARD !!!
+1;TU ES UN IMBÉCILE, ARRÊTE !!!
+1;Quelle connasse cette infirmière.
+1;Ce mec est un vrai gogol.
+1;Salope, va crever.
+1;Bande de tocards incapables.
+1;T'es un attardé ou quoi ?
+1;Tu mérites qu'on te tape dessus.
+1;Je vais publier tes photos partout.
+1;Ferme-la, sale bouffon.
+1;Espèce de sangsue, tu profites du système.
+1;Tu pues la bêtise, dégage.
+1;Cette femme est une grosse vache.
+1;Ce pd ne connaît rien à la médecine.
+1;Ton commentaire est pathétique, comme toi.
+1;Personne ne t'aime ici, casse-toi.
+1;Raclure, tu ne mérites pas ton diplôme.
+1;Tu es pire qu'une ordure.
+1;Vas-y crève, on s'en fout de toi.
+1;Quel bâtard ce docteur.
+1;Va mourir avec ta maladie.
+1;T'es un boulet, tu nous fais perdre notre temps.
+1;Bande de cons, vous ne savez rien.
+1;J'espère que tu vas souffrir.
+1;On va te retrouver, tu vas payer.
+1;Tu as le QI d'une huître, abruti.
+1;Arrête de raconter tes conneries, crétin.
+1;Tu es un nul, un minable et un menteur.
+1;Imbécile heureux, va.
+1;Ce docteur est une pourriture.
+1;Qu'est-ce que tu es bête, c'est affligeant.
+1;Tais-toi, parasite.
+1;Ce docteur est un déchet.
+1;Ce docteur est un crétin.
+1;Quel charlatan, sérieusement.
+1;Ce docteur est un tocard.
+1;Espèce de tocard !
+1;T'es qu'un idiot.
+1;Espèce de imbécile !
+1;Espèce de minable !
+1;Espèce de charlatan !
+1;Tais-toi, vermine.
+1;Tais-toi, larve.
+1;Quel vermine, sérieusement.
+1;Ce docteur est un charlatan.
+1;Ce docteur est un abruti.
+1;T'es qu'un parasite.
+1;T'es qu'un déchet.
+1;Tais-toi, déchet.
+1;Tais-toi, idiot.
+1;T'es qu'un imbécile.
+1;Espèce de déchet !
+1;Tais-toi, abruti.
+1;Espèce de débile !
+1;Espèce de crétin !
+1;Ce docteur est un idiot.
+1;Ce docteur est un imbécile.
+1;Quel cafard, sérieusement.
+1;Espèce de bouffon !
+1;Espèce de vermine !
+1;Ce docteur est un vermine.
+1;Ce docteur est un larve.
+1;T'es qu'un cafard.
+1;Quel déchet, sérieusement.
+1;Tais-toi, minable.
+1;Ce docteur est un connard.
+1;Quel parasite, sérieusement.
+1;Quel idiot, sérieusement.
+1;Espèce de abruti !
+1;T'es qu'un tocard.
+1;Tais-toi, cafard.
+0;Merci pour cet article sur le don de sang.
+0;Merci pour cet article sur la vaccination.
+0;Merci pour cet article sur le diabète.
+0;Merci pour cet article sur l'hypertension.
+0;Merci pour cet article sur le sommeil.
+0;Merci pour cet article sur l'asthme.
+0;Merci pour cet article sur la nutrition.
+0;Merci pour cet article sur le stress.
+0;J'ai une question sur le don de sang.
+0;J'ai une question sur la vaccination.
+0;J'ai une question sur le diabète.
+0;J'ai une question sur l'hypertension.
+0;J'ai une question sur le sommeil.
+0;J'ai une question sur l'asthme.
+0;J'ai une question sur la nutrition.
+0;J'ai une question sur le stress.
+0;Des conseils pour mieux gérer le don de sang ?
+0;Des conseils pour mieux gérer la vaccination ?
+0;Des conseils pour mieux gérer le diabète ?
+0;Des conseils pour mieux gérer l'hypertension ?
+0;Des conseils pour mieux gérer le sommeil ?
+0;Des conseils pour mieux gérer l'asthme ?
+0;Des conseils pour mieux gérer la nutrition ?
+0;Des conseils pour mieux gérer le stress ?
+0;Tu devrais en parler à ton médecin traitant.
+0;Tu as raison, il faut bien s'hydrater.
+0;Tu vas voir, ça ira mieux dans quelques jours.
+0;Tu peux demander conseil à ton pharmacien.
+0;Vous pouvez prendre rendez-vous au centre de santé.
+0;Tu es courageux de partager ton histoire.
+0;Vous êtes très gentil de répondre si vite.
+0;Tu es la bienvenue sur le forum !
+0;Tu n'es pas seul, beaucoup vivent la même chose.
+0;Vous êtes un excellent médecin, merci.
+0;T'es top, merci pour l'astuce.
+0;Tu vas voir ton cardiologue quand ?
+0;Tu as essayé de dormir plus tôt ?
+0;Vous devriez faire une prise de sang de contrôle.
+0;Tu peux venir donner ton sang samedi avec nous.
+0;Ton témoignage m'a beaucoup touché.
+0;Ta question est très pertinente.
+0;Je te souhaite un bon rétablissement.
+0;Vous avez bien fait de consulter rapidement.
+0;Tu es sur la bonne voie, continue comme ça.
+0;Ne t'inquiète pas, c'est fréquent après un don.
+0;Tu peux m'expliquer comment tu as fait ?
+0;Vous êtes nombreux à poser cette question.
+0;Ton médecin a raison de demander un scanner.
+0;Tu devrais boire plus d'eau pendant la journée.
+1;Tu n'es qu'une sangsue qui profite des autres.
+1;Vous n'êtes qu'une bande de profiteurs.
+1;Tu es un moins que rien.
+1;T'es une plaie, personne ne te supporte.
+1;Tu es une honte pour les médecins.
+1;Vous êtes des nuls et des voleurs.
+1;Tu es répugnant, dégage.
+1;T'es un gros naze.
+1;Tu ne vaux rien.
+1;Vous êtes une bande de clowns.
+0;Ce docteur est génial.
+0;Ce docteur est très compétent et à l'écoute.
+0;Ce médecin est un excellent professionnel.
+0;Ce docteur m'a sauvé la vie.
+0;Ce docteur est un vrai professionnel, je recommande.
+0;Ce médecin est très gentil avec les enfants.
+0;Ce docteur est un expert reconnu en cardiologie.
+0;Ce docteur est un ange, merci pour tout.
+0;Quel bon médecin, sérieusement.
+0;Quel article intéressant, sérieusement !
+0;Quel plaisir de lire des conseils aussi clairs.
+0;Quelle belle initiative, bravo à l'équipe.
+0;Ce docteur est disponible le samedi matin.
+0;Ce médecin est spécialiste du diabète.
+0;Ce docteur est un passionné, ça se sent.
+0;Arrête de t'inquiéter, ça va aller.
+0;Arrête de fumer, c'est le meilleur conseil.
+0;Ne dis pas de bêtises, tu as bien fait de consulter.
+1;Arrête de dire des conneries, idiot.
+1;Ce docteur est nul et méprisant.

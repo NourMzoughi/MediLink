@@ -176,3 +176,10 @@ Le forum est client du Config Server de l'équipe (`spring-cloud-starter-config`
 - fichier central : `config-server/src/main/resources/config/forum-service.yml` (seuil de modération, exchange et files RabbitMQ, catégories, délais OpenFeign) ;
 - vérification : `GET http://localhost:8888/forum-service/default`, puis `GET /api/forum/settings` → `"configSource": "config-server"` (ou `local` si le Config Server est éteint) ;
 - le Config Server et le forum sont tous deux enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).
+
+## Modération IA des commentaires
+
+Chaque commentaire est analysé automatiquement (NLP + modèle de Machine Learning bayésien naïf + IA générative facultative) :
+score de toxicité 0-100, niveau Aucune / Faible / Moyenne / Élevée. À partir de 50, il est signalé (`FLAGGED`) : l'auteur
+reçoit un avertissement, le commentaire est masqué aux autres membres, et un administrateur le valide ou le supprime
+(`/api/forum/moderation/comments`). Détails : [docs/MODERATION_IA.md](../docs/MODERATION_IA.md).

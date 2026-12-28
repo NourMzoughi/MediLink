@@ -95,6 +95,22 @@ public class NotificationInboxService {
                     "La discussion n°" + postId + " est passée de " + text(m, "oldStatus", "?") + " à "
                             + text(m, "newStatus", "?") + (m.hasNonNull("reason") ? " : " + m.get("reason").asText() : "."),
                     postId, routingKey));
+            case "FORUM_COMMENT_FLAGGED" -> Optional.of(new ForumNotification(eventId, type, Audience.STAFF, null,
+                    "🛡️ Commentaire signalé par l'IA (toxicité " + text(m, "toxicityScore", "?") + "/100)",
+                    "Le commentaire n°" + longOrNull(m, "commentId") + " de l'utilisateur #" + longOrNull(m, "authorId")
+                            + " sur " + post + " est en attente de modération (niveau "
+                            + text(m, "toxicityLevel", "?") + " · " + text(m, "reason", "propos inapproprié") + ").",
+                    postId, routingKey));
+            case "FORUM_COMMENT_MODERATED" -> {
+                boolean approved = "APPROVED".equals(text(m, "newStatus", ""));
+                yield Optional.of(new ForumNotification(eventId, type, Audience.USER, longOrNull(m, "recipientId"),
+                        approved ? "Votre commentaire a été validé" : "Votre commentaire a été supprimé par la modération",
+                        approved ? "Après vérification, votre commentaire sur " + post + " est maintenant visible par tous."
+                                : "Votre commentaire sur " + post + " ne respectait pas les règles du forum"
+                                  + (m.hasNonNull("reason") ? " : " + m.get("reason").asText() : ".")
+                                  + " Merci de rester respectueux.",
+                        postId, routingKey));
+            }
             case "HealthEventPublished" -> {
                 JsonNode e = m.path("healthEvent");
                 String title = e.hasNonNull("title") ? e.get("title").asText() : "Événement n°" + longOrNull(m, "healthEventId");

@@ -15,7 +15,11 @@ public enum ForumEventType {
     /** Une publication a été signalée. */
     FORUM_POST_REPORTED("post.reported"),
     /** Changement de statut : fermée, masquée, supprimée, republiée. */
-    FORUM_POST_STATUS_CHANGED("post.status-changed");
+    FORUM_POST_STATUS_CHANGED("post.status-changed"),
+    /** Commentaire signalé automatiquement par la modération IA (score de toxicité ≥ seuil). */
+    FORUM_COMMENT_FLAGGED("comment.flagged"),
+    /** Décision de l'administrateur sur un commentaire signalé (APPROVED ou DELETED). */
+    FORUM_COMMENT_MODERATED("comment.moderated");
 
     private final String topic;
 

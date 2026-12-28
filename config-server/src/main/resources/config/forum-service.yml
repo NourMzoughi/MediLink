@@ -79,6 +79,12 @@ forum:
   moderation:
     # nombre de signalements en attente à partir duquel un post est masqué automatiquement
     auto-hide-threshold: ${FORUM_AUTO_HIDE_THRESHOLD:3}
+    # moderation IA des commentaires (NLP + modele ML + IA generative facultative)
+    # score de toxicite 0-100 a partir duquel un commentaire est signale (FLAGGED) : 50 = niveau Moyenne
+    flag-threshold: ${FORUM_MODERATION_FLAG_THRESHOLD:50}
+    # true = demander aussi l'avis de l'IA generative configuree dans forum.ai (Gemini, Claude ou Ollama)
+    llm-enabled: ${FORUM_MODERATION_LLM_ENABLED:true}
+    llm-timeout-seconds: ${FORUM_MODERATION_LLM_TIMEOUT:12}
   clients:
     user-service:
       # true = vérifier via OpenFeign que authorId / reporterId existent dans user-service
