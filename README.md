@@ -23,3 +23,8 @@ La Gateway commune écoute sur 9000. User utilise MySQL sur 3307 et sert les pro
 
 [Configuration, contrats et tests MS5](docs/MS5-INTEGRATION.md)
 - [Validation complète MS5 et Forum IA (8.13)](docs/FULL_TEAM_INTEGRATION_REPORT.md)
+
+## Facturation — étape 8.14
+
+- [Rapport et procédure Billing](docs/BILLING_INTEGRATION_REPORT.md)
+- Angular : /billing (ADMIN, PATIENT propriétaire). Billing écoute sur 8091, MySQL fictif indépendant sur 13311.

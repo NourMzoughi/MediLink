@@ -94,3 +94,7 @@ Chaque étudiant crée sa branche puis configure son resource server avec la mê
 Dans la console master, ouvrir Users, créer un nouveau compte nominatif, définir un mot de passe robuste dans Credentials et attribuer le rôle master admin si l'administration globale est requise. Tester la connexion dans une fenêtre privée, puis configurer MFA et garder un accès de secours. Le compte temporaire peut être retiré après vérification lors d'une étape ultérieure. Les comptes actuels sont conservés. Voir [Keycloak bootstrap et récupération](https://www.keycloak.org/server/bootstrap-admin-recovery).
 
 Voir [validation complète 8.13](FULL_TEAM_INTEGRATION_REPORT.md) pour les règles ADMIN de MS5, la modération Forum et le lancement détaché.
+
+## Facturation (8.14)
+
+Le lanceur --angular-demo inclut Billing sur 8091 et sa base MySQL isolée sur 13311. Dans Angular, ADMIN accède à Facturation pour la gestion fictive ; PATIENT consulte ses propres factures et PDF. Les autres rôles sont refusés. Le client Keycloak commun est réutilisé par React Billing pour la validation isolée. Voir [rapport 8.14](BILLING_INTEGRATION_REPORT.md).
