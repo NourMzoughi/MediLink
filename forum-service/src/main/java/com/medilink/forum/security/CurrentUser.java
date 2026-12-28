@@ -39,6 +39,25 @@ public class CurrentUser {
         }
     }
 
+    /**
+     * Identifiant du profil connecté, ou null (sécurité désactivée en test, pas de jeton, profil inaccessible).
+     * Sert à montrer à l'auteur son propre commentaire signalé par la modération IA.
+     */
+    public Long currentProfileIdOrNull() {
+        if (!enabled) {
+            return null;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!(auth instanceof JwtAuthenticationToken jwtAuth)) {
+            return null;
+        }
+        try {
+            return profileIdOf(jwtAuth);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
     /** Modérateur ou administrateur ? (toujours vrai quand la sécurité est désactivée). */
     public boolean isStaff() {
         if (!enabled) {

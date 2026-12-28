@@ -37,7 +37,10 @@ public record ForumIntegrationEvent(
         String reason,
         Long pendingReports,
         String oldStatus,
-        String newStatus
+        String newStatus,
+        /** Modération IA : score 0-100 et niveau (AUCUNE, FAIBLE, MOYENNE, ELEVEE). */
+        Integer toxicityScore,
+        String toxicityLevel
 ) {
 
     public static final int SCHEMA_VERSION = 1;

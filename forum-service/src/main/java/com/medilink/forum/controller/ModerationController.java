@@ -1,5 +1,13 @@
 package com.medilink.forum.controller;
 
+import com.medilink.forum.dto.ModeratedCommentResponse;
+import com.medilink.forum.dto.ModerationStatsResponse;
+import com.medilink.forum.dto.ToxicityCheckRequest;
+import com.medilink.forum.entity.CommentModerationStatus;
+import com.medilink.forum.moderation.ToxicityAnalysis;
+import com.medilink.forum.moderation.ToxicityAnalyzer;
+import org.springframework.web.bind.annotation.PostMapping;
+
 import com.medilink.forum.dto.PageResponse;
 import com.medilink.forum.dto.PostResponse;
 import com.medilink.forum.dto.PostStatusRequest;
@@ -24,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Espace modération. À l'étape 11 (Keycloak + JWT), ces routes seront réservées au rôle MODERATOR/ADMIN.
+ * Espace modération (ADMIN ou MODERATOR) : signalements, publications et modération IA des commentaires.
  */
 @RestController
 @RequestMapping("/api/forum/moderation")
@@ -34,12 +42,14 @@ public class ModerationController {
     private final PostReportService reportService;
     private final ForumPostService postService;
     private final ForumCommentService commentService;
+    private final ToxicityAnalyzer toxicityAnalyzer;
 
     public ModerationController(PostReportService reportService, ForumPostService postService,
-                                ForumCommentService commentService) {
+                                ForumCommentService commentService, ToxicityAnalyzer toxicityAnalyzer) {
         this.reportService = reportService;
         this.postService = postService;
         this.commentService = commentService;
+        this.toxicityAnalyzer = toxicityAnalyzer;
     }
 
     @GetMapping("/reports")
@@ -81,10 +91,45 @@ public class ModerationController {
         return postService.changeStatusByModerator(id, request);
     }
 
+    // ------------------------------------------------- modération IA des commentaires
+
+    @GetMapping("/comments")
+    @Operation(summary = "Commentaires analysés par la modération IA (FLAGGED par défaut), les plus toxiques d'abord")
+    public PageResponse<ModeratedCommentResponse> comments(
+            @RequestParam(defaultValue = "FLAGGED") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        CommentModerationStatus filter;
+        try {
+            filter = "ALL".equalsIgnoreCase(status) ? null : CommentModerationStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new com.medilink.forum.exception.BusinessRuleException("Statut inconnu : " + status + " (FLAGGED, APPROVED, VISIBLE ou ALL)");
+        }
+        return commentService.moderationQueue(filter, page, size);
+    }
+
+    @PatchMapping("/comments/{id}/approve")
+    @Operation(summary = "Valider un commentaire signalé : il devient visible (l'auteur est notifié)")
+    public ModeratedCommentResponse approveComment(@PathVariable Long id) {
+        return commentService.approve(id);
+    }
+
     @DeleteMapping("/comments/{id}")
-    @Operation(summary = "Supprimer un commentaire inapproprié")
-    public ResponseEntity<Void> deleteComment(@PathVariable Long id) {
-        commentService.deleteByModerator(id);
+    @Operation(summary = "Supprimer un commentaire inapproprié (l'auteur est notifié, motif facultatif)")
+    public ResponseEntity<Void> deleteComment(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        commentService.deleteByModerator(id, reason);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/comments/stats")
+    @Operation(summary = "Statistiques de la modération IA et qualité du modèle ML (validation croisée)")
+    public ModerationStatsResponse commentStats() {
+        return commentService.moderationStats();
+    }
+
+    @PostMapping("/toxicity/check")
+    @Operation(summary = "Tester le détecteur sur un texte (rien n'est enregistré)")
+    public ToxicityAnalysis check(@Valid @RequestBody ToxicityCheckRequest request) {
+        return toxicityAnalyzer.analyze(request.text());
     }
 }
