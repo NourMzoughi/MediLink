@@ -1,7 +1,7 @@
 # Dossier médical et documents
 
 Le module Angular se trouve dans Dossiers Médicaux, route `/medical-documents/records`.
-Le rôle ADMIN est requis par le frontend, la Gateway et le service. Le backend
+Le rôle ADMIN est requis par le frontend, la Gateway et le service. Le service vérifie également le profil ADMIN actif associé au sub via User. Les autres rôles restent refusés jusqu’à la définition d’une politique d’accès patient/médecin. Le backend
 vérifie la signature du JWT Keycloak, son expiration, son émetteur et son audience
 `medilink-api`. Swagger propose Authorize avec un jeton Bearer.
 
@@ -18,14 +18,14 @@ python -u docs/run-keycloak-security.py --ms5
 # Même test si les ports de développement sont occupés (+10000, sauf Keycloak)
 python -u docs/run-keycloak-security.py --ms5 --parallel
 # Démonstration interactive sur les ports ordinaires avec Angular
-python -u docs/run-keycloak-security.py --angular-demo --hold
+python -u docs/run-keycloak-security.py --angular-demo --background
 ```
 
 En mode interactif, ouvrir http://localhost:4200 avec le profil ADMIN.
 L’API passe par http://localhost:9000/api/medical-records.
 Swagger direct est disponible sur http://localhost:8086/swagger-ui.html.
 Le test utilise des données fictives, crée une consultation et conserve sa note automatique
-dans la base temporaire jusqu’à l’arrêt de la démo. Les volumes de travail habituels
+dans la base temporaire. Le lanceur arrête ses conteneurs en conservant les volumes. Les volumes de travail habituels
 ne sont pas utilisés.
 
 ## Contrats interservices
@@ -51,6 +51,6 @@ Utiliser le même MEDILINK_DIRECTORY_KEY que User. EUREKA_URL indique le registr
 APP_MESSAGING_RDV_EXCHANGE permet de suivre un changement d’exchange chez RDV.
 Les données de démonstration propres à MS5 sont désactivées par défaut.
 
-Le chatbot nécessite GROQ_API_KEY en environnement local. Ne jamais publier
+Le chatbot nécessite GROQ_API_KEY en environnement local. Le lanceur isolé neutralise cette clé et les fournisseurs Forum. Ne jamais publier
 de secret ou de fichier téléversé. Utiliser uniquement des informations fictives
 avec le chatbot, car ses appels peuvent envoyer des résultats à Groq.

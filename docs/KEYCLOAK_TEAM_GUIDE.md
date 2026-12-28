@@ -59,7 +59,7 @@ Attendre READY. Le lanceur démarre Angular et les services, crée des bases et 
 | Keycloak | http://localhost:8180/admin/master/console/ |
 | Discovery | http://localhost:8180/realms/medilink/.well-known/openid-configuration |
 | Eureka / Config | 8761 / 8888 |
-| User / Event / Blood / Forum / RDV | 8081 / 8087 / 8085 / 8084 / 8090 |
+| User / Event / Blood / Forum / RDV | 8081 / 8087 / 8085 / 8084 / 8090 / 8086 (MS5) |
 | PostgreSQL fictif / MySQL User / MySQL RDV / AMQP | 15435 / 13309 / 13310 / 15675 |
 
 Les comptes fictifs sont admin.medilink (ADMIN), patient.medilink (PATIENT), doctor.medilink (DOCTOR), volunteer.medilink (VOLUNTEER). Les mots de passe sont générés dans docker/keycloak/.env, ignoré par Git. Les 13 profils historiques sont indépendants. Le lanceur crée de nouveaux profils liés au sub réel de chaque compte. Chaque démarrage isolé crée de nouvelles ressources, avec conservation des volumes lors de l'arrêt.
@@ -92,3 +92,5 @@ Chaque étudiant crée sa branche puis configure son resource server avec la mê
 ## Administrateur permanent Keycloak
 
 Dans la console master, ouvrir Users, créer un nouveau compte nominatif, définir un mot de passe robuste dans Credentials et attribuer le rôle master admin si l'administration globale est requise. Tester la connexion dans une fenêtre privée, puis configurer MFA et garder un accès de secours. Le compte temporaire peut être retiré après vérification lors d'une étape ultérieure. Les comptes actuels sont conservés. Voir [Keycloak bootstrap et récupération](https://www.keycloak.org/server/bootstrap-admin-recovery).
+
+Voir [validation complète 8.13](FULL_TEAM_INTEGRATION_REPORT.md) pour les règles ADMIN de MS5, la modération Forum et le lancement détaché.

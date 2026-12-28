@@ -22,3 +22,4 @@ La Gateway commune écoute sur 9000. User utilise MySQL sur 3307 et sert les pro
 ## Dossier médical et documents
 
 [Configuration, contrats et tests MS5](docs/MS5-INTEGRATION.md)
+- [Validation complète MS5 et Forum IA (8.13)](docs/FULL_TEAM_INTEGRATION_REPORT.md)
