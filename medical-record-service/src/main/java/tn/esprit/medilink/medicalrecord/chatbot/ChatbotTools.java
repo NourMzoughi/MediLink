@@ -76,9 +76,14 @@ public class ChatbotTools {
                 out.put("documents", documentService.getByPatient(patientId));
                 yield out;
             }
-            case "search_history_by_condition" -> historyRepository
-                    .findByConditionWithRecord(String.valueOf(args.getOrDefault("condition", "")))
-                    .stream().map(MedicalMapper::toResponse).toList();
+            case "search_history_by_condition" -> {
+                String term = s(args, "condition");
+                if (term == null) throw new IllegalArgumentException("condition is required");
+                boolean diabetes = isDiabetes(term) && !term.matches(".*[0-9].*");
+                yield historyRepository.findByConditionWithRecord(diabetes ? "diab" : term)
+                        .stream().filter(h -> !diabetes || isDiabetes(h.getConditionName()))
+                        .map(MedicalMapper::toResponse).toList();
+            }
             case "search_documents" -> documentService.search(l(args, "recordId"), s(args, "search"),
                     docType(args), 0, 25, "uploadedAt", "desc").content();
             case "get_notes" -> noteService.search(l(args, "recordId"), s(args, "search"), l(args, "doctorId"),
@@ -89,6 +94,10 @@ public class ChatbotTools {
     }
 
     // ------------------------------------------------------------ helpers
+
+    static boolean isDiabetes(String term) {
+        return term.matches("(?iu).*\\b(?:diab[eèé]t(?:es?|ics?|iques?)|diabtic)\\b.*");
+    }
 
     private static Map<String, Object> tool(String name, String description, Map<String, Object> properties,
                                             List<String> required) {

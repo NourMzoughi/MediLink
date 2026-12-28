@@ -86,7 +86,16 @@ public class ChatbotService {
         try {
             for (int round = 0; round <= MAX_TOOL_ROUNDS; round++) {
                 boolean allowTools = round < MAX_TOOL_ROUNDS;
-                Map<String, Object> message = callGroq(messages, allowTools);
+                Map<String, Object> message;
+                try {
+                    message = callGroq(messages, allowTools);
+                } catch (RestClientResponseException ex) {
+                    if (ex.getStatusCode().value() != 400
+                            || !ex.getResponseBodyAsString().contains("Parsing failed")) throw ex;
+                    messages.add(msg("user", "Retry with one valid tool call at a time. "
+                            + "If the available results suffice, answer directly in plain text."));
+                    message = callGroq(messages, allowTools);
+                }
                 List<Map<String, Object>> toolCalls = castList(message.get("tool_calls"));
 
                 if (toolCalls == null || toolCalls.isEmpty()) {
@@ -115,7 +124,7 @@ public class ChatbotService {
             return new ChatResponse("Sorry, the question needed too many lookups. Please make it more specific.",
                     toolsUsed);
         } catch (RestClientResponseException e) {
-            log.error("Groq API error {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("Groq API error {}", e.getStatusCode());
             String reason = e.getStatusCode().value() == 401 ? "the Groq API key is invalid"
                     : e.getStatusCode().value() == 429 ? "the Groq rate limit was reached, try again in a moment"
                     : "the Groq API returned an error (" + e.getStatusCode().value() + ")";
@@ -133,6 +142,7 @@ public class ChatbotService {
         body.put("temperature", 0.2);
         body.put("max_tokens", 1024);
         if (allowTools) {
+            body.put("parallel_tool_calls", false);
             body.put("tools", tools.definitions());
             body.put("tool_choice", "auto");
         }
@@ -155,7 +165,7 @@ public class ChatbotService {
                     ? Map.of()
                     : objectMapper.readValue(argumentsJson, new TypeReference<Map<String, Object>>() {
                     });
-            log.info("Chatbot tool call: {}({})", name, args);
+            log.info("Chatbot tool call: {}", name);
             String json = objectMapper.writeValueAsString(tools.execute(name, args));
             return json.length() > MAX_TOOL_RESULT_CHARS ? json.substring(0, MAX_TOOL_RESULT_CHARS) + "...(truncated)" : json;
         } catch (ResourceNotFoundException e) {
