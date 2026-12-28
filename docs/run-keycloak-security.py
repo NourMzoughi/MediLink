@@ -160,6 +160,7 @@ try:
     if ms5:
         docker("exec",pg,"createdb","-U","demo","medical")
         service("medical-record-service",8086,
+                SPRING_CONFIG_ADDITIONAL_LOCATION="optional:file:./application-local.yml",
                 SPRING_DATASOURCE_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/medical",
                 SPRING_DATASOURCE_USERNAME="demo", SPRING_DATASOURCE_PASSWORD=password,
                 SPRING_RABBITMQ_HOST="127.0.0.1", SPRING_RABBITMQ_PORT=mq["RABBITMQ_PORT"],
@@ -273,6 +274,12 @@ try:
     if ms5:
         admin = login("ADMIN")[0]
         base = "/api/medical-records"
+        origin = "http://localhost:4200"
+        for path in (base+"?page=0&size=10", base+"/stats"):
+            req = http.Request(GATEWAY+path, headers={"Origin": origin, "Authorization": "Bearer "+admin})
+            with http.urlopen(req, timeout=15) as response:
+                assert response.headers.get_all("Access-Control-Allow-Origin") == [origin], "Invalid MS5 CORS"
+        print("MS5: single CORS origin for records and statistics OK", flush=True)
         call(endpoint(8086),base,expected=401)
         call(endpoint(8086),base,token=login("PATIENT")[0],expected=403)
         call(GATEWAY,base,expected=401)

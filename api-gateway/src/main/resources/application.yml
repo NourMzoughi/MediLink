@@ -53,6 +53,8 @@ spring:
                 - Path=/api/users/**,/api/patients/**,/api/doctors/**,/api/volunteers/**
             - id: medical-record-service
               uri: lb://medical-record-service
+              filters:
+                - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials
               predicates:
                 - Path=/api/medical-records/**
 
