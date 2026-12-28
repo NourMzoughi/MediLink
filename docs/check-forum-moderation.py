@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ISSUER = "http://localhost:8180/realms/medilink"
 GATEWAY = "http://127.0.0.1:9000"
 env = dict(line.split("=", 1) for line in (ROOT / "docker/keycloak/.env").read_text().splitlines() if "=" in line)
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 results = []
 
 
@@ -56,8 +57,8 @@ def login(role):
     except urllib.error.HTTPError as e:
         dest = e.headers["Location"]
     query = url.parse_qs(url.urlsplit(dest).query)
-    if "code" not in query:
-        raise AssertionError("connexion Keycloak refusee pour " + role + " : " + dest[:200])
+    if not dest.startswith(callback + "?") or query.get("state") != [state] or "code" not in query:
+        raise AssertionError("connexion Keycloak refusee pour " + role)
     code = query["code"][0]
     data = url.urlencode(dict(grant_type="authorization_code", client_id="medilink-postman", redirect_uri=callback,
                               code=code, code_verifier=verifier)).encode()

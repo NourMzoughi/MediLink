@@ -83,9 +83,11 @@ def service(name, port, **extra):
                     EUREKA_URL=endpoint(8761)+"/eureka/", EUREKA_ENABLED="true",
                     EUREKA_INSTANCE_HOSTNAME="127.0.0.1", EUREKA_INSTANCE_IP_ADDRESS="127.0.0.1",
                     EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS="5", **extra)
-    if name == "forum-service" and offset:
+    if name == "forum-service":
         settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
-    if name in ("eureka-server", "config-server"):
+    if name == "medical-record-service":
+        settings["GROQ_API_KEY"] = ""
+    if name in ("eureka-server", "config-server", "medical-record-service"):
         settings.pop("CONFIG_IMPORT")
     proc = subprocess.Popen([str(java), "-Xmx192m" if ms5 else "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), cwd=ROOT / name)
@@ -276,6 +278,17 @@ try:
         call(endpoint(8086),base,expected=401)
         call(endpoint(8086),base,token=login("PATIENT")[0],expected=403)
         call(GATEWAY,base,expected=401)
+        for role in ("PATIENT", "DOCTOR", "VOLUNTEER"):
+            token = login(role)[0]
+            for target in (GATEWAY, endpoint(8086)):
+                call(target,base,token=token,expected=403)
+        admin_profile = call(USER, f"/api/users/{ids['ADMIN']}", token=admin)
+        try:
+            call(USER, f"/api/users/{ids['ADMIN']}", "PUT", {**admin_profile, "status": "INACTIVE"}, admin)
+            call(endpoint(8086),base,token=admin,expected=403)
+        finally:
+            call(USER, f"/api/users/{ids['ADMIN']}", "PUT", admin_profile, admin)
+
         pid, did = ids["PATIENT"], ids["DOCTOR"]
         records = call(GATEWAY,base+f"/patient/{pid}",token=admin)
         assert len(records)==1 and records[0]["status"] == "ACTIVE", "Missing User event or duplicate"
@@ -283,7 +296,10 @@ try:
         record = base+"/"+str(records[0]["id"])
         person = call(GATEWAY,record+"/details",token=admin)["patient"]
         assert person["available"] and person["id"]==pid and person["fullName"]=="Demo PATIENT"
-        print("MS5: User event, Feign directory, role and JWT checks OK", flush=True)
+        request = http.Request(GATEWAY+base, headers={"Authorization":"Bearer "+admin, "Origin":"http://localhost:4200"})
+        with http.urlopen(request, timeout=15) as response:
+            assert response.headers.get_all("Access-Control-Allow-Origin") == ["http://localhost:4200"]
+        print("MS5: User event, Feign directory, role, JWT and CORS checks OK", flush=True)
         appointment = call(GATEWAY,"/api/appointments","POST",
             dict(patientId=pid,doctorId=did,appointmentDate=date[:10],startTime="10:00",endTime="10:30",
                  reason="Demo",formData=dict(symptoms="Demo",reasonForVisit="Demo")),admin,201)["data"]
@@ -308,6 +324,27 @@ try:
             payload[field] = "updated-"+payload[field]
             assert call(GATEWAY,path,"PUT",payload,admin)[field] == payload[field]
             call(GATEWAY,path,"DELETE",token=admin,expected=204)
+        boundary = "medilink-" + suffix
+        def upload(name, content, expected):
+            data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
+                    f"Content-Type: application/octet-stream\r\n\r\n").encode() + content + f"\r\n--{boundary}--\r\n".encode()
+            request = http.Request(GATEWAY+record+"/documents/upload", data=data,
+                headers={"Authorization":"Bearer "+admin, "Content-Type":"multipart/form-data; boundary="+boundary})
+            try:
+                response = http.urlopen(request, timeout=15)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                assert response.status == expected
+                return json.loads(response.read())
+        upload("fake.pdf", b"not a pdf", 400)
+        item = upload("synthetic.txt", b"synthetic content", 201)
+        download = GATEWAY+base+"/documents/"+str(item["id"])+"/download"
+        with http.urlopen(http.Request(download, headers={"Authorization":"Bearer "+admin}), timeout=15) as response:
+            assert response.read() == b"synthetic content"
+            assert response.headers["Content-Type"].startswith("application/octet-stream")
+        call(GATEWAY,base+"/documents/"+str(item["id"]), "DELETE", token=admin, expected=204)
+        print("MS5: upload content validation and download OK", flush=True)
         for fmt, signature in (("pdf", b"%PDF"), ("excel", b"PK")):
             request = http.Request(GATEWAY+base+"/export/"+fmt,headers={"Authorization":"Bearer "+admin})
             with http.urlopen(request,timeout=30) as response:
@@ -325,7 +362,11 @@ try:
         print("READY. Stop file:", logs/"stop", flush=True)
         while not (logs/"stop").exists():
             if any(proc.poll() is not None for proc in processes):
-                raise RuntimeError("Demo service stopped unexpectedly")
+                exited = [(Path(str(proc.args[0])).name,
+                           Path(str(proc.args[-1])).name if str(proc.args[-1]).endswith(".jar") else
+                           ("Angular" if "serve" in proc.args else "RDV"), proc.returncode)
+                          for proc in processes if proc.poll() is not None]
+                raise RuntimeError(f"Demo service stopped unexpectedly: {exited}")
             time.sleep(2)
     elif "--hold" in sys.argv:
         print("Fictitious profile IDs:", ids, flush=True)
@@ -334,7 +375,11 @@ finally:
     for proc in reversed(processes):
         if proc.poll() is None:
             proc.terminate()
-            proc.wait(timeout=20)
+            try:
+                proc.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
     for name in reversed(containers):
         docker("stop",name)
     print("Logs:",logs,flush=True)

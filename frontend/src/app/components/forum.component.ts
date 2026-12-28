@@ -231,7 +231,8 @@ export class ForumComponent implements OnDestroy {
   categories: {id: number; name: string}[] = [];
   inbox?: InboxItem[];
   unread = 0;
-  private lastSeen = ForumComponent.readSeen();
+  private readonly seenKey = SEEN_KEY + ":" + (this.auth.claims()?.sub ?? "unknown");
+  private lastSeen = this.readSeen();
   private poll?: ReturnType<typeof setInterval>;
   comments: ForumComment[] = [];
   selected?: number;
@@ -354,7 +355,7 @@ export class ForumComponent implements OnDestroy {
     // tout ce qui a été affiché est considéré comme lu
     const newest = Math.max(this.lastSeen, ...(this.inbox ?? []).map(n => new Date(n.createdAt).getTime()));
     this.lastSeen = newest;
-    try { localStorage.setItem(SEEN_KEY, String(newest)); } catch { /* stockage indisponible */ }
+    try { localStorage.setItem(this.seenKey, String(newest)); } catch { /* stockage indisponible */ }
     this.unread = 0;
     this.inbox = undefined;
   }
@@ -371,8 +372,8 @@ export class ForumComponent implements OnDestroy {
     this.unread = items.filter(n => this.isNew(n)).length;
   }
 
-  private static readSeen(): number {
-    try { return Number(localStorage.getItem(SEEN_KEY) || 0); } catch { return 0; }
+  private readSeen(): number {
+    try { return Number(localStorage.getItem(this.seenKey) || 0); } catch { return 0; }
   }
 
   draft() {

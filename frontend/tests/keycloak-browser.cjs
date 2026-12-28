@@ -153,6 +153,36 @@ async function run() {
     await click('Mon profil');
     await visible(page.getByText(/Profil connecté/));
     console.log('PASS',stage);
+    stage = 'ADMIN medical records';
+    await page.goto(app+'/medical-documents/records');
+    await visible(page.getByRole('heading',{name:'Medical records',exact:true}));
+    await visible(page.getByText(/Patient #\d+/).first());
+    await page.locator('a[title="Open"]').first().click();
+    await visible(page.getByRole('heading',{name:/Medical record #/}));
+    await visible(page.getByText('Demo PATIENT',{exact:false}).first());
+    await page.getByRole('button',{name:/notes/i}).click();
+    await visible(page.getByText(/Demo MS5/).first());
+    stage = 'ADMIN medical history and documents';
+    await page.getByRole('button',{name:/Medical history/i}).click();
+    await page.getByRole('button',{name:/Add antecedent/}).click();
+    const condition = 'Synthetic history ' + Date.now();
+    await page.locator('#h-cond').fill(condition);
+    await page.locator('#h-desc').fill('Fictitious validation');
+    await click('Add');
+    await visible(page.getByText(condition,{exact:true}));
+    await page.getByRole('button',{name:/Documents/}).click();
+    await page.getByRole('button',{name:/Upload document/}).click();
+    await page.locator('#d-file').setInputFiles({name:'synthetic-browser.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic validation')});
+    await click('Upload');
+    const uploaded = page.locator('tr').filter({hasText:'synthetic-browser.txt'});
+    await visible(uploaded);
+    const download = page.waitForEvent('download');
+    await uploaded.locator('button[title="Download"]').click();
+    assert.equal((await download).suggestedFilename(),'synthetic-browser.txt');
+    await page.goto(app+'/medical-documents/statistics');
+    await visible(page.getByRole('heading',{name:'Statistics',exact:true}));
+    await visible(page.getByText('Doctor notes',{exact:true}).first());
+    console.log('PASS',stage);
     stage = 'ADMIN reload and RDV';
     await page.goto(app+'/dashboard');
     await visible(page.getByRole('heading',{name:'Administration MediLink'}));
@@ -175,7 +205,10 @@ async function run() {
     await click('Nouvelle discussion');
     await page.getByLabel('Catégorie').selectOption({index:0});
     await page.getByLabel('Titre',{exact:true}).fill(topic);
-    if (process.argv.includes('--parallel')) {
+    const ai = await page.evaluate(async ({gateway, token}) => {
+      return (await fetch(gateway+'/api/forum/ai/status',{headers:{Authorization:'Bearer '+token}})).json();
+    }, {gateway,token:currentToken});
+    if (ai.engine === 'aucune') {
       await click('Proposer un brouillon IA');
       await visible(page.getByText(/Assistant non configuré/));
     }
@@ -195,8 +228,18 @@ async function run() {
     await discussion.getByLabel('Votre réponse').fill('Réponse fictive de validation');
     await discussion.getByRole('button',{name:'Répondre'}).click();
     await visible(discussion.getByText('Réponse fictive de validation',{exact:true}));
+    await discussion.getByLabel('Votre réponse').fill('c0nn4rd va');
+    await discussion.getByRole('button',{name:'Répondre'}).click();
+    await visible(page.locator('.warning'));
+    await visible(discussion.getByText(/Signalé par la modération IA/));
+    assert.equal(await page.getByRole('button',{name:/Modération IA/}).count(),0);
     await page.getByRole('button',{name:'Notifications',exact:true}).click();
     await visible(page.getByRole('heading',{name:'Notifications du forum'}));
+    await page.getByRole('button',{name:'Notifications',exact:true}).click();
+    await visible(page.getByRole('heading',{name:'Forum Santé'}));
+    assert.equal(await page.locator('.bell-count').count(), 0);
+    await page.goto(app+'/medical-documents/records');
+    await page.waitForURL(app+'/forbidden');
     await page.goto(app+'/users');
     await page.waitForURL(app+'/forbidden');
     await page.goto(app+'/events');
@@ -272,6 +315,17 @@ async function run() {
     await logout();
 
     await login('ADMIN');
+    stage = 'ADMIN Forum moderation';
+    await page.goto(app+'/forum');
+    await visible(page.locator('.bell-count'));
+    await page.getByRole('button',{name:/Modération IA/}).click();
+    const flagged = page.locator('.flagged').filter({hasText:topic}).filter({hasText:'c0nn4rd va'});
+    await visible(flagged);
+    await flagged.getByRole('button',{name:/Valider/}).click();
+    await flagged.waitFor({state:'detached'});
+    await page.goto(app+'/events');
+    await visible(eventCard(title));
+    console.log('PASS',stage);
     stage = 'ADMIN confirm and accept';
     result = await response('PATCH','/api/registrations/'+reg.id+'/confirm',()=>page.locator('.event-row').filter({hasText:title}).getByRole('button',{name:'Confirmer'}).click());
     assert.equal(result.status(),200);

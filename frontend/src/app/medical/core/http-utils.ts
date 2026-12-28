@@ -14,8 +14,13 @@ export function toParams(query: Record<string, unknown>): HttpParams {
 /** Saves a blob response as a file, using the name sent by the server when available. */
 export function saveBlob(response: HttpResponse<Blob>, fallbackName: string): void {
   const disposition = response.headers.get('Content-Disposition') ?? '';
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-  const name = match ? decodeURIComponent(match[1]) : fallbackName;
+  const encoded = /(?:^|;)\s*filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const plain = /(?:^|;)\s*filename="([^"]+)"/i.exec(disposition);
+  let name = plain?.[1] ?? fallbackName;
+  if (encoded) {
+    try { name = decodeURIComponent(encoded[1].trim()); }
+    catch { name = fallbackName; }
+  }
   const url = URL.createObjectURL(response.body as Blob);
   const a = document.createElement('a');
   a.href = url;
