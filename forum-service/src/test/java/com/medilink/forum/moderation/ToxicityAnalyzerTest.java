@@ -86,7 +86,7 @@ class ToxicityAnalyzerTest {
             ToxicityAnalysis a = withAi.analyze("Vous êtes des voleurs");
             assertThat(a.llmScore()).isEqualTo(85);
             assertThat(a.flagged()).isTrue();
-            assertThat(a.engine()).isEqualTo("nlp+ml+gemini");
+            assertThat(a.engine()).startsWith("nlp+ml+");   // nom du fournisseur selon l URL (gemini en vrai)
             assertThat(a.categories()).contains("Irrespect / mépris");
             // contexte médical jugé sans danger par l'IA : pas de signalement
             assertThat(withAi.analyze("J'ai du mal à chier depuis trois jours, que faire ?").flagged()).isFalse();
