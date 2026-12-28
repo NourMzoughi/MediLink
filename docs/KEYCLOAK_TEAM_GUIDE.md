@@ -39,7 +39,7 @@ git switch -c feature/mon-module
 python docker/keycloak/init.py
 docker compose --env-file docker/keycloak/.env -f docker/keycloak-compose.yml config --quiet
 docker compose --env-file docker/keycloak/.env -f docker/keycloak-compose.yml up -d --wait
-foreach ($module in 'eureka-server','config-server','api-gateway','user-service','event-volunteer-service','blood-donation-service','forum-service') {
+foreach ($module in 'eureka-server','config-server','api-gateway','user-service','event-volunteer-service','blood-donation-service','forum-service','medical-record-service') {
   mvn -B -f "$module/pom.xml" clean package
   if ($LASTEXITCODE -ne 0) { throw "Échec $module" }
 }

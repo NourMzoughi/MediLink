@@ -1,0 +1,64 @@
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  <div class="input-group" style="max-width: 380px">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input class="form-control" type="search" placeholder="Search condition or description…"
+           (input)="onSearch($any($event.target).value)">
+    @if (loading) { <span class="input-group-text bg-white"><span class="spinner-border spinner-border-sm text-primary"></span></span> }
+  </div>
+  <button class="btn btn-primary" (click)="openCreate()"><i class="bi bi-plus-lg me-1"></i>Add antecedent</button>
+</div>
+
+@if (error) { <div class="alert alert-danger py-2">{{ error }}</div> }
+
+@if (showForm) {
+  <form class="border rounded p-3 mb-3 bg-light" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="row g-2">
+      <div class="col-md-4">
+        <label class="form-label small" for="h-cond">Condition *</label>
+        <input id="h-cond" class="form-control" formControlName="conditionName"
+               [class.is-invalid]="form.controls.conditionName.invalid && form.controls.conditionName.touched">
+        <div class="invalid-feedback">Condition name is required (max 150 chars).</div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small" for="h-date">Diagnosed at</label>
+        <input id="h-date" type="date" class="form-control" formControlName="diagnosedAt" [max]="today">
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small" for="h-desc">Description</label>
+        <input id="h-desc" class="form-control" formControlName="description">
+      </div>
+    </div>
+    <div class="d-flex justify-content-end gap-2 mt-3">
+      <button type="button" class="btn btn-light" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn btn-primary">{{ editingId ? 'Update' : 'Add' }}</button>
+    </div>
+  </form>
+}
+
+<div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light">
+      <tr>
+        <th class="sortable" (click)="sort('conditionName')">Condition <i class="bi" [class]="sortIcon(query, 'conditionName')"></i></th>
+        <th class="sortable" (click)="sort('diagnosedAt')">Diagnosed <i class="bi" [class]="sortIcon(query, 'diagnosedAt')"></i></th>
+        <th>Description</th>
+        <th class="text-end">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (h of items; track h.id) {
+        <tr>
+          <td class="fw-semibold">{{ h.conditionName }}</td>
+          <td>{{ h.diagnosedAt ? (h.diagnosedAt | date: 'yyyy-MM-dd') : '—' }}</td>
+          <td class="text-muted">{{ h.description || '—' }}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary" (click)="openEdit(h)"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger ms-1" (click)="remove(h)"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="text-center text-muted py-4">No antecedent found.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

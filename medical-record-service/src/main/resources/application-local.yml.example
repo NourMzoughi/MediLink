@@ -1,0 +1,11 @@
+# Copy this file to application-local.yml (same folder) and put your real key there.
+# application-local.yml is listed in .gitignore, so it is never committed.
+groq:
+  api-key: PUT_YOUR_GROQ_API_KEY_HERE
+  model: openai/gpt-oss-120b
+
+# Your local PostgreSQL login:
+spring:
+  datasource:
+    username: postgres
+    password: yourPostgresPassword

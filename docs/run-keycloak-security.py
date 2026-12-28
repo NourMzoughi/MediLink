@@ -37,6 +37,7 @@ logs = Path(tempfile.mkdtemp(prefix="medilink-security-"))
 processes = []
 containers = []
 angular_demo = "--angular-demo" in sys.argv
+ms5 = "--ms5" in sys.argv or angular_demo
 
 def call(base, path, method="GET", data=None, token=None, expected=200, headers=None):
     request = http.Request(base + path, method=method, data=None if data is None else json.dumps(data).encode(),
@@ -68,6 +69,8 @@ def docker(*args):
 
 def container(name, *args):
     name = "medilink-sec-" + suffix + "-" + name
+    if ms5 and name.endswith(("-mysql", "-rdv")):
+        args = (*args, "--performance-schema=OFF", "--innodb-buffer-pool-size=48M", "--max-connections=50")
     docker("run", "-d", "--name", name, *args)
     containers.append(name)
     return name
@@ -84,7 +87,7 @@ def service(name, port, **extra):
         settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
     if name in ("eureka-server", "config-server"):
         settings.pop("CONFIG_IMPORT")
-    proc = subprocess.Popen([str(java), "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
+    proc = subprocess.Popen([str(java), "-Xmx192m" if ms5 else "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), cwd=ROOT / name)
     processes.append(proc)
     print("Starting", name, flush=True)
@@ -126,7 +129,7 @@ def login(role):
     return token, claims["sub"]
 
 try:
-    for port in (9000,8087,8081,8084,8085,8761,8888,15435,13309,15675) + ((8090,13310,4200) if angular_demo else ()):
+    for port in (9000,8087,8081,8084,8085,8761,8888,15435,13309,15675) + ((8090,13310,8086) if ms5 else ()) + ((4200,) if angular_demo else ()):
         with socket.socket() as sock:
             sock.settimeout(0.3)
             assert sock.connect_ex(("127.0.0.1",port+offset)) != 0, f"Port occupied: {port}"
@@ -142,20 +145,30 @@ try:
     docker("exec",pg,"createdb","-U","demo","forum")
     wait(lambda: healthy(mysql,"mysql","-h","127.0.0.1","-udemo","-p"+password,"users_demo","-e","SELECT 1"),120)
     wait(lambda: healthy(rabbit,"rabbitmq-diagnostics","-q","ping"),120)
-    if angular_demo:
+    if ms5:
         rdv = container("rdv", "-p",f"127.0.0.1:{13310+offset}:3306","-e","MYSQL_DATABASE=rdv_demo","-e","MYSQL_USER=demo",
                         "-e","MYSQL_PASSWORD="+password,"-e","MYSQL_RANDOM_ROOT_PASSWORD=yes","mysql:8.0")
         wait(lambda: healthy(rdv,"mysql","-h","127.0.0.1","-udemo","-p"+password,"rdv_demo","-e","SELECT 1"),120)
     roles = ["ADMIN","PATIENT","DOCTOR","VOLUNTEER"]
-    identities = {role: login(role) for role in roles}
     print("Logs:", logs, flush=True)
-    print("Four PKCE logins OK",flush=True)
     service("eureka-server",8761)
     wait(lambda: call(endpoint(8761),"/eureka/apps") is not None)
     service("config-server",8888)
     wait(lambda: call(endpoint(8888),"/event-volunteer-service/default")["propertySources"])
     directory_key = secrets.token_urlsafe(32)
     mq = dict(RABBITMQ_HOST="127.0.0.1",RABBITMQ_PORT=str(15675+offset),RABBITMQ_USER="demo",RABBITMQ_PASSWORD=password)
+    if ms5:
+        docker("exec",pg,"createdb","-U","demo","medical")
+        service("medical-record-service",8086,
+                SPRING_DATASOURCE_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/medical",
+                SPRING_DATASOURCE_USERNAME="demo", SPRING_DATASOURCE_PASSWORD=password,
+                SPRING_RABBITMQ_HOST="127.0.0.1", SPRING_RABBITMQ_PORT=mq["RABBITMQ_PORT"],
+                SPRING_RABBITMQ_USERNAME="demo", SPRING_RABBITMQ_PASSWORD=password,
+                MEDILINK_DIRECTORY_KEY=directory_key, APP_SEED_ENABLED="false",
+                APP_STORAGE_UPLOAD_DIR=str(logs/"uploads"))
+        wait(lambda: call(endpoint(8086),"/actuator/health")["status"] == "UP", 180)
+    identities = {role: login(role) for role in roles}
+    print("Four PKCE logins OK",flush=True)
     admin = identities["ADMIN"][0]
     service("user-service",8081, SPRING_DATASOURCE_URL=f"jdbc:mysql://127.0.0.1:{13309+offset}/users_demo?allowPublicKeyRetrieval=true&sslMode=DISABLED",
             SPRING_DATASOURCE_USERNAME="demo", USER_DB_PASSWORD=password, USER_EVENTS_ENABLED="true",
@@ -169,7 +182,7 @@ try:
     service("event-volunteer-service",8087,EVENT_DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/events",EVENT_DB_USER="demo",POSTGRES_PASSWORD=password,**mq)
     service("blood-donation-service",8085,DB_URL="jdbc:h2:mem:security;DB_CLOSE_DELAY=-1",DB_USERNAME="sa",DB_PASSWORD="",SEED_DATA="false",USER_SERVICE_PATH="/internal/directory",MEDILINK_DIRECTORY_KEY=directory_key,USER_VALIDATION_ENABLED="true",**mq)
     service("forum-service",8084,DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/forum",DB_USERNAME="demo",DB_PASSWORD=password,FORUM_EVENTS_ENABLED="true",FORUM_HEALTH_EVENTS_ENABLED="true",USER_VALIDATION_ENABLED="true",**mq)
-    if angular_demo:
+    if ms5:
         rdv_env = dict(os.environ, PORT=str(8090+offset), DB_HOST="127.0.0.1", DB_PORT=str(13310+offset), DB_USER="demo",
                        DB_NAME="rdv_demo", DB_PASSWORD=password, USER_SERVICE_URL=USER+"/internal/directory", MEDILINK_DIRECTORY_KEY=directory_key,
                        EUREKA_SERVER_HOST="127.0.0.1", EUREKA_SERVER_PORT=str(8761+offset), RABBITMQ_URL="amqp://demo:"+password+f"@127.0.0.1:{15675+offset}")
@@ -179,13 +192,15 @@ try:
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
         wait(lambda: isinstance(call(endpoint(8090),"/api/appointments"),list))
     service("api-gateway",9000)
+    if ms5:
+        identities = {role: login(role) for role in roles}
     admin=identities["ADMIN"][0]
     patient=identities["PATIENT"][0]
     volunteer=identities["VOLUNTEER"][0]
     doctor=identities["DOCTOR"][0]
     wait(lambda: isinstance(call(EVENT,"/api/events",token=admin),list),180)
     wait(lambda: isinstance(call(GATEWAY,"/api/events",token=admin),list),180)
-    if angular_demo:
+    if ms5:
         wait(lambda: isinstance(call(GATEWAY,"/api/appointments",token=admin),list),180)
         for role,(token,sub) in identities.items():
             assert call(GATEWAY,"/api/users/me",token=token)["id"]==ids[role]
@@ -255,6 +270,49 @@ try:
     print("Forum role checks, notifications and direct access OK",flush=True)
     call(GATEWAY,"/api/events","OPTIONS",headers={"Origin":"http://localhost:4200","Access-Control-Request-Method":"GET","Access-Control-Request-Headers":"authorization"})
     print("CORS OK",flush=True)
+    if ms5:
+        admin = login("ADMIN")[0]
+        base = "/api/medical-records"
+        call(endpoint(8086),base,expected=401)
+        call(endpoint(8086),base,token=login("PATIENT")[0],expected=403)
+        call(GATEWAY,base,expected=401)
+        pid, did = ids["PATIENT"], ids["DOCTOR"]
+        records = call(GATEWAY,base+f"/patient/{pid}",token=admin)
+        assert len(records)==1 and records[0]["status"] == "ACTIVE", "Missing User event or duplicate"
+        assert not call(GATEWAY,base+f"/patient/{did}",token=admin)
+        record = base+"/"+str(records[0]["id"])
+        person = call(GATEWAY,record+"/details",token=admin)["patient"]
+        assert person["available"] and person["id"]==pid and person["fullName"]=="Demo PATIENT"
+        print("MS5: User event, Feign directory, role and JWT checks OK", flush=True)
+        appointment = call(GATEWAY,"/api/appointments","POST",
+            dict(patientId=pid,doctorId=did,appointmentDate=date[:10],startTime="10:00",endTime="10:30",
+                 reason="Demo",formData=dict(symptoms="Demo",reasonForVisit="Demo")),admin,201)["data"]
+        diagnosis = "Demo MS5 "+suffix
+        consultation = call(GATEWAY,"/api/consultations","POST",
+            dict(appointmentId=appointment["id"],diagnosis=diagnosis,notes="Demo"),admin,201)["data"]
+        cid = consultation["id"]
+        wait(lambda: any(n["consultationId"]==cid and diagnosis in n["content"] for n in
+                         call(GATEWAY,record+"/notes",token=admin)["content"]),45)
+        call(GATEWAY,record+"/notes","POST",dict(doctorId=did,consultationId=cid+10000,content="Invalid"),admin,400)
+        note = call(GATEWAY,record+"/notes","POST",dict(doctorId=did,consultationId=cid,content="Demo"),admin,201)
+        call(GATEWAY,base+"/notes/"+str(note["id"]),"DELETE",token=admin,expected=204)
+        assert call(GATEWAY,base+"/stats",token=admin)["totalRecords"]>=1
+        print("MS5: RDV event, Feign valid/invalid consultation, notes and stats OK", flush=True)
+        for resource, payload, field in (
+            ("histories", dict(conditionName="Test", description="Demo"), "conditionName"),
+            ("documents", dict(documentType="REPORT", fileName="test.pdf"), "fileName"),
+        ):
+            item = call(GATEWAY,record+"/"+resource,"POST",payload,admin,201)
+            path = base+"/"+resource+"/"+str(item["id"])
+            assert call(GATEWAY,path,token=admin)["recordId"] == records[0]["id"]
+            payload[field] = "updated-"+payload[field]
+            assert call(GATEWAY,path,"PUT",payload,admin)[field] == payload[field]
+            call(GATEWAY,path,"DELETE",token=admin,expected=204)
+        for fmt, signature in (("pdf", b"%PDF"), ("excel", b"PK")):
+            request = http.Request(GATEWAY+base+"/export/"+fmt,headers={"Authorization":"Bearer "+admin})
+            with http.urlopen(request,timeout=30) as response:
+                assert response.read(len(signature)) == signature
+        print("MS5: history and document metadata CRUD, PDF and Excel OK", flush=True)
     if angular_demo:
         with (logs/"angular.log").open("wb") as output:
             processes.append(subprocess.Popen(["node", "node_modules/@angular/cli/bin/ng.js", "serve",
