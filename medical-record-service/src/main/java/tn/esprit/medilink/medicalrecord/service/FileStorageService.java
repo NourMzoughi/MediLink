@@ -35,10 +35,13 @@ public class FileStorageService {
 
     public String store(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new BadRequestException("File is empty");
+        if (file.getSize() > 10L * 1024 * 1024) throw new BadRequestException("File exceeds 10 MB");
         String ext = StringUtils.getFilenameExtension(file.getOriginalFilename());
         if (ext == null || !ALLOWED_EXTENSIONS.contains(ext.toLowerCase())) {
             throw new BadRequestException("Allowed file types: " + ALLOWED_EXTENSIONS);
         }
+        ext = ext.toLowerCase(java.util.Locale.ROOT);
+        validateContent(file, ext);
         String key = UUID.randomUUID() + "." + ext.toLowerCase();
         try (InputStream in = file.getInputStream()) {
             Files.copy(in, resolve(key), StandardCopyOption.REPLACE_EXISTING);
@@ -46,6 +49,52 @@ public class FileStorageService {
             throw new IllegalStateException("Could not store file", e);
         }
         return key;
+    }
+
+    private void validateContent(MultipartFile file, String extension) {
+        try (InputStream in = file.getInputStream()) {
+            byte[] prefix = in.readNBytes(8);
+            String hex = java.util.HexFormat.of().formatHex(prefix);
+            boolean valid = switch (extension) {
+                case "pdf" -> hex.startsWith("255044462d");
+                case "png" -> hex.startsWith("89504e470d0a1a0a");
+                case "jpg", "jpeg" -> hex.startsWith("ffd8ff");
+                case "doc" -> hex.startsWith("d0cf11e0a1b11ae1");
+                case "docx" -> hex.startsWith("504b0304");
+                case "txt" -> {
+                    byte[] data = file.getBytes();
+                    try {
+                        java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data));
+                        yield java.util.stream.IntStream.range(0, data.length).noneMatch(i -> data[i] == 0);
+                    } catch (java.nio.charset.CharacterCodingException ex) {
+                        yield false;
+                    }
+                }
+                default -> false;
+            };
+            if (!valid) throw new BadRequestException("File content does not match its extension");
+            if ("docx".equals(extension)) {
+                boolean document = false;
+                try (var zip = new java.util.zip.ZipInputStream(file.getInputStream())) {
+                    // Bound decompression while looking for the Word document entry.
+                    long total = 0;
+                    int entries = 0;
+                    byte[] buffer = new byte[8192];
+                    for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                        if (++entries > 1000) throw new BadRequestException("Invalid DOCX");
+                        if ("word/document.xml".equals(entry.getName())) document = true;
+                        int count;
+                        while ((count = zip.read(buffer)) != -1) {
+                            total += count;
+                            if (total > 50L * 1024 * 1024) throw new BadRequestException("Invalid DOCX");
+                        }
+                    }
+                }
+                if (!document) throw new BadRequestException("Invalid DOCX");
+            }
+        } catch (IOException ex) {
+            throw new BadRequestException("Could not validate file content");
+        }
     }
 
     public Resource load(String key) {

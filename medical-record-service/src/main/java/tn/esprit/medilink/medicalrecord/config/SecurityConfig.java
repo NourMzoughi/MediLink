@@ -41,12 +41,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, JwtAuthenticationConverter converter) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, JwtAuthenticationConverter converter, MedicalAccess access) throws Exception {
         return http.csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/medical-records/**").hasRole("ADMIN")
+                .requestMatchers("/api/medical-records/**").access((authentication, context) ->
+                    new org.springframework.security.authorization.AuthorizationDecision(access.allowed(authentication.get())))
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(converter))).build();
     }

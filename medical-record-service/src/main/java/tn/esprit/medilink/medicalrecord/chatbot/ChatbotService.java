@@ -115,13 +115,13 @@ public class ChatbotService {
             return new ChatResponse("Sorry, the question needed too many lookups. Please make it more specific.",
                     toolsUsed);
         } catch (RestClientResponseException e) {
-            log.error("Groq API error {}: {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.warn("Groq API error {}", e.getStatusCode());
             String reason = e.getStatusCode().value() == 401 ? "the Groq API key is invalid"
                     : e.getStatusCode().value() == 429 ? "the Groq rate limit was reached, try again in a moment"
                     : "the Groq API returned an error (" + e.getStatusCode().value() + ")";
             return new ChatResponse("The assistant is unavailable: " + reason + ".", toolsUsed);
         } catch (Exception e) {
-            log.error("Chatbot failure", e);
+            log.warn("Chatbot failure ({})", e.getClass().getSimpleName());
             return new ChatResponse("The assistant is temporarily unavailable. Please try again.", toolsUsed);
         }
     }
@@ -155,13 +155,13 @@ public class ChatbotService {
                     ? Map.of()
                     : objectMapper.readValue(argumentsJson, new TypeReference<Map<String, Object>>() {
                     });
-            log.info("Chatbot tool call: {}({})", name, args);
+            log.debug("Chatbot tool invoked");
             String json = objectMapper.writeValueAsString(tools.execute(name, args));
             return json.length() > MAX_TOOL_RESULT_CHARS ? json.substring(0, MAX_TOOL_RESULT_CHARS) + "...(truncated)" : json;
         } catch (ResourceNotFoundException e) {
             return "{\"error\":\"" + e.getMessage() + "\"}";
         } catch (Exception e) {
-            log.warn("Tool {} failed: {}", name, e.getMessage());
+            log.warn("Chatbot tool failed ({})", e.getClass().getSimpleName());
             return "{\"error\":\"Tool failed: " + e.getMessage().replace("\"", "'") + "\"}";
         }
     }

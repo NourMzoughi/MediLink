@@ -51,7 +51,7 @@ public class GlobalExceptionHandler {
             HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
             return build(status == null ? HttpStatus.BAD_REQUEST : status, ex.getMessage(), req, null);
         }
-        log.error("Unexpected error on {}", req.getRequestURI(), ex);
+        log.error("Unexpected MS5 error ({})", ex.getClass().getSimpleName());
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", req, null);
     }
 

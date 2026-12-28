@@ -50,6 +50,7 @@ public class SecurityConfig {
         cors.setAllowedOrigins(List.of("http://localhost:4200"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-User-Id"));
+        cors.setExposedHeaders(List.of("Content-Disposition"));
         var source = new org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return http.cors(c -> c.configurationSource(source)).csrf(ServerHttpSecurity.CsrfSpec::disable)

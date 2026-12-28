@@ -124,8 +124,7 @@ public class MedicalDocumentService {
 
     private void publishUploaded(MedicalDocument doc) {
         eventPublisher.publish("medical-document.uploaded", doc.getRecord().getId(), doc.getRecord().getPatientId(),
-                Map.of("documentId", doc.getId(), "documentType", doc.getDocumentType().name(),
-                        "fileName", doc.getFileName()));
+                Map.of("documentId", doc.getId(), "documentType", doc.getDocumentType().name()));
     }
 
     private MedicalDocument find(Long id) {

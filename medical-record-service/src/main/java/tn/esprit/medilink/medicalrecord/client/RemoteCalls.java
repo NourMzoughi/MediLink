@@ -47,7 +47,7 @@ public class RemoteCalls {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "User directory unavailable");
         }
-        if (validateReferences && (!found(user) || !label.equalsIgnoreCase(Objects.toString(user.get("role"), "")))) {
+        if (validateReferences && (!found(user) || !label.equalsIgnoreCase(Objects.toString(user.get("role"), "")) || !"ACTIVE".equals(user.get("status")))) {
             throw new BadRequestException(label + " " + id + " does not exist in user-service");
         }
     }

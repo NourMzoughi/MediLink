@@ -98,7 +98,7 @@ public class MedicalNoteService {
     /** Called by the RabbitMQ listener (asynchronous communication with appointment-service). */
     public void createFromConsultation(ConsultationCompletedEvent event) {
         if (event.patientId() == null || event.doctorId() == null) {
-            log.warn("Ignoring consultation event without patientId/doctorId: {}", event);
+            log.warn("Ignoring consultation event without patientId/doctorId");
             return;
         }
         if (event.consultationId() != null && noteRepository.existsByConsultationId(event.consultationId())) {
