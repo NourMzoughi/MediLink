@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -50,6 +50,23 @@ interface ToxicityCheck {
 
 const LEVEL_LABELS: Record<string, string> = { AUCUNE: 'Aucune', FAIBLE: 'Faible', MOYENNE: 'Moyenne', ELEVEE: 'Élevée' };
 
+/** Notification de la boîte du Forum (alimentée par RabbitMQ). */
+interface InboxItem {
+  id: number;
+  type: string;
+  audience: 'ALL' | 'USER' | 'STAFF';
+  title: string;
+  message: string;
+  postId?: number | null;
+  createdAt: string;
+}
+
+const NOTIF_ICONS: Record<string, string> = {
+  FORUM_POST_CREATED: '💬', FORUM_REPLY_RECEIVED: '↩️', FORUM_POST_REPORTED: '🚩', FORUM_POST_STATUS_CHANGED: '🔒',
+  FORUM_COMMENT_FLAGGED: '🛡️', FORUM_COMMENT_MODERATED: '⚖️', HealthEventPublished: '🩸'
+};
+const SEEN_KEY = 'medilink.forum.notifications.seen';
+
 interface Discussion {
   id: number;
   title: string;
@@ -68,6 +85,7 @@ interface Discussion {
         <div><h1 class="page-title">Forum Santé</h1><p class="page-subtitle">Discussions de la communauté MediLink</p></div>
         <div class="header-actions">
           <button class="btn btn-outline" (click)="notifications()" [disabled]="busy">Notifications</button>
+          <span class="new-badge" *ngIf="unread > 0" aria-live="polite">{{unread}} nouvelle{{unread > 1 ? 's' : ''}}</span>
           <button class="btn btn-outline" *ngIf="isStaff" (click)="toggleModeration()" [disabled]="busy">🛡️ Modération IA<span *ngIf="stats?.flagged"> ({{stats?.flagged}})</span></button>
           <button class="btn btn-primary" *ngIf="canPublish" (click)="writing = !writing">Nouvelle discussion</button>
         </div>
@@ -116,9 +134,17 @@ interface Discussion {
       </section>
       <section *ngIf="inbox" class="card">
         <h2>Notifications du forum</h2>
+        <p class="page-subtitle">Actualisation automatique toutes les 10 secondes (les messages RabbitMQ arrivent en quelques secondes).</p>
         <p *ngIf="!inbox.length">Aucune notification.</p>
-        <p *ngFor="let item of inbox"><strong>{{item.title}}</strong> · {{item.message}}</p>
-        <button class="btn btn-outline" (click)="inbox = undefined">Fermer</button>
+        <div class="notif" *ngFor="let item of inbox" [class.notif-new]="isNew(item)">
+          <span class="notif-icon">{{icon(item.type)}}</span>
+          <div>
+            <p><strong>{{item.title}}</strong> · {{item.message}}</p>
+            <span class="muted small">{{item.createdAt | date:"dd/MM/yyyy HH:mm:ss"}}<span *ngIf="item.audience === 'STAFF'"> · administrateurs</span><span *ngIf="item.audience === 'USER'"> · pour vous</span></span>
+          </div>
+        </div>
+        <button class="btn btn-outline" (click)="refreshInbox()" [disabled]="busy">Actualiser</button>
+        <button class="btn btn-outline" (click)="closeInbox()">Fermer</button>
       </section>
       <form *ngIf="writing && canPublish" class="card" #form="ngForm" (ngSubmit)="publish()">
         <label>Catégorie<select class="input-control" name="category" [(ngModel)]="categoryId" required>
@@ -167,10 +193,14 @@ interface Discussion {
     .flagged-head { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     blockquote { margin:8px 0; padding:8px 12px; background:#f9fafb; border-radius:6px; white-space:pre-wrap; }
     .muted { color:#6b7280; } .small { font-size:.82rem; }
+    .new-badge { background:#dc2626; color:#fff; border-radius:999px; padding:2px 10px; font-size:.8rem; font-weight:700; align-self:center; }
+    .notif { display:flex; gap:10px; align-items:flex-start; border-bottom:1px solid #f3f4f6; padding:6px 0; }
+    .notif p { margin:2px 0; } .notif-icon { font-size:1.2rem; }
+    .notif-new { background:#eff6ff; border-radius:6px; padding-left:6px; }
     .danger { color:#b91c1c; } .link { background:none; border:none; cursor:pointer; font:inherit; font-size:.82rem; text-decoration:underline; }
   `]
 })
-export class ForumComponent {
+export class ForumComponent implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly base = environment.gateway + '/api/forum';
@@ -186,7 +216,10 @@ export class ForumComponent {
   warning = '';
   posts?: Discussion[];
   categories: {id: number; name: string}[] = [];
-  inbox?: {title: string; message: string}[];
+  inbox?: InboxItem[];
+  unread = 0;
+  private lastSeen = ForumComponent.readSeen();
+  private poll?: ReturnType<typeof setInterval>;
   comments: ForumComment[] = [];
   selected?: number;
   categoryId?: number;
@@ -198,6 +231,9 @@ export class ForumComponent {
   reply = '';
 
   ngOnInit() {
+    // boîte de notifications : vérifiée toutes les 10 s (compteur « nouvelles », liste à jour si ouverte)
+    this.poll = setInterval(() => this.refreshInbox(true), 10_000);
+    this.refreshInbox(true);
     this.run(async () => {
       await this.refresh();
       if (this.canPublish) this.categories = await this.get('/categories');
@@ -277,8 +313,53 @@ export class ForumComponent {
     this.posts = (await this.get<{content: Discussion[]}>('/posts')).content;
   }
 
+  ngOnDestroy() {
+    if (this.poll) clearInterval(this.poll);
+  }
+
   notifications() {
-    this.run(async () => { this.inbox = await this.get('/notifications?userId=' + this.auth.profile()!.id); });
+    this.run(async () => {
+      this.inbox = await this.get<InboxItem[]>('/notifications?size=50&userId=' + this.auth.profile()!.id);
+      this.countUnread(this.inbox);
+    });
+  }
+
+  /** Recharge la boîte sans bloquer l'écran (silent : appel périodique). */
+  async refreshInbox(silent = false) {
+    const profile = this.auth.profile();
+    if (!profile) return;
+    try {
+      const items = await this.get<InboxItem[]>('/notifications?size=50&userId=' + profile.id);
+      if (this.inbox) this.inbox = items;
+      this.countUnread(items);
+    } catch (error) {
+      if (!silent) this.error = apiError(error);
+    }
+  }
+
+  closeInbox() {
+    // tout ce qui a été affiché est considéré comme lu
+    const newest = Math.max(this.lastSeen, ...(this.inbox ?? []).map(n => new Date(n.createdAt).getTime()));
+    this.lastSeen = newest;
+    try { localStorage.setItem(SEEN_KEY, String(newest)); } catch { /* stockage indisponible */ }
+    this.unread = 0;
+    this.inbox = undefined;
+  }
+
+  isNew(item: InboxItem): boolean {
+    return new Date(item.createdAt).getTime() > this.lastSeen;
+  }
+
+  icon(type: string): string {
+    return NOTIF_ICONS[type] ?? '🔔';
+  }
+
+  private countUnread(items: InboxItem[]) {
+    this.unread = items.filter(n => this.isNew(n)).length;
+  }
+
+  private static readSeen(): number {
+    try { return Number(localStorage.getItem(SEEN_KEY) || 0); } catch { return 0; }
   }
 
   draft() {
