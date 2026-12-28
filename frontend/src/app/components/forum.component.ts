@@ -7,6 +7,49 @@ import { environment } from '../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { apiError } from '../auth/api-error';
 
+/** Commentaire avec le résultat de la modération IA (NLP + Machine Learning). */
+interface ForumComment {
+  id: number;
+  authorId: number;
+  content: string;
+  moderationStatus?: 'VISIBLE' | 'FLAGGED' | 'APPROVED';
+  toxicityScore?: number;
+  toxicityLevel?: 'AUCUNE' | 'FAIBLE' | 'MOYENNE' | 'ELEVEE';
+  toxicityCategories?: string[];
+  warning?: string | null;
+}
+
+/** Commentaire dans la file de modération IA (administrateur / modérateur). */
+interface ModeratedComment extends ForumComment {
+  postId: number;
+  postTitle: string;
+  createdAt: string;
+  flaggedTerms: string[];
+  explanation: string;
+  engine: string;
+}
+
+interface ModerationStats {
+  totalComments: number;
+  flagged: number;
+  approved: number;
+  byLevel: Record<string, number>;
+  flagThreshold: number;
+  llmAvailable: boolean;
+  model: Record<string, string | number>;
+}
+
+interface ToxicityCheck {
+  score: number;
+  level: string;
+  flagged: boolean;
+  categories: string[];
+  terms: string[];
+  explanation: string;
+}
+
+const LEVEL_LABELS: Record<string, string> = { AUCUNE: 'Aucune', FAIBLE: 'Faible', MOYENNE: 'Moyenne', ELEVEE: 'Élevée' };
+
 interface Discussion {
   id: number;
   title: string;
@@ -25,10 +68,52 @@ interface Discussion {
         <div><h1 class="page-title">Forum Santé</h1><p class="page-subtitle">Discussions de la communauté MediLink</p></div>
         <div class="header-actions">
           <button class="btn btn-outline" (click)="notifications()" [disabled]="busy">Notifications</button>
+          <button class="btn btn-outline" *ngIf="isStaff" (click)="toggleModeration()" [disabled]="busy">🛡️ Modération IA<span *ngIf="stats?.flagged"> ({{stats?.flagged}})</span></button>
           <button class="btn btn-primary" *ngIf="canPublish" (click)="writing = !writing">Nouvelle discussion</button>
         </div>
       </header>
       <p role="alert" *ngIf="error">{{error}}</p>
+      <p class="warning" role="status" *ngIf="warning">{{warning}}</p>
+
+      <!-- Modération IA des commentaires : file des commentaires signalés (ADMIN / MODERATOR) -->
+      <section *ngIf="moderationOpen && isStaff" class="card moderation">
+        <h2>🛡️ Modération IA des commentaires</h2>
+        <p class="page-subtitle">Analyse automatique : NLP (lexique, normalisation des déformations) + modèle de Machine Learning
+          (bayésien naïf){{stats?.llmAvailable ? ' + IA générative' : ''}}. Seuil de signalement : {{stats?.flagThreshold}}/100.</p>
+        <div class="kpis" *ngIf="stats">
+          <span class="kpi"><strong>{{stats.flagged}}</strong> à traiter</span>
+          <span class="kpi"><strong>{{stats.approved}}</strong> validés</span>
+          <span class="kpi"><strong>{{stats.totalComments}}</strong> commentaires analysés</span>
+          <span class="kpi" *ngFor="let l of levelKeys"><strong>{{stats.byLevel[l] || 0}}</strong> toxicité {{levelLabel(l)}}</span>
+        </div>
+        <p class="page-subtitle" *ngIf="stats">Modèle ML : {{stats.model['exemples']}} exemples, validation croisée {{stats.model['validationCroisee']}} —
+          exactitude {{percent(stats.model['accuracy'])}}, précision {{percent(stats.model['precision'])}},
+          rappel {{percent(stats.model['recall'])}}, F1 {{percent(stats.model['f1'])}}.</p>
+
+        <p *ngIf="!queue.length">Aucun commentaire signalé. 🎉</p>
+        <div class="flagged" *ngFor="let c of queue">
+          <div class="flagged-head">
+            <span class="badge" [ngClass]="'level-' + c.toxicityLevel">Toxicité {{levelLabel(c.toxicityLevel)}} · {{c.toxicityScore}}/100</span>
+            <span class="muted">Utilisateur #{{c.authorId}} · discussion « {{c.postTitle}} » · {{c.createdAt | date:"dd/MM/yyyy HH:mm"}}</span>
+          </div>
+          <blockquote>{{c.content}}</blockquote>
+          <p class="muted">{{(c.toxicityCategories || []).join(' · ')}}<span *ngIf="c.flaggedTerms.length"> — termes : {{c.flaggedTerms.join(', ')}}</span></p>
+          <p class="muted small">{{c.explanation}} ({{c.engine}})</p>
+          <button class="btn btn-primary" (click)="approve(c)" [disabled]="busy">✔ Valider (publier)</button>
+          <button class="btn btn-outline danger" (click)="remove(c)" [disabled]="busy">🗑 Supprimer</button>
+        </div>
+
+        <h3>Tester le détecteur</h3>
+        <label>Texte à analyser<textarea class="input-control" rows="2" [(ngModel)]="probe" maxlength="2000"></textarea></label>
+        <button class="btn btn-outline" (click)="check()" [disabled]="busy || !probe.trim()">Analyser</button>
+        <p *ngIf="probeResult" [class.warning]="probeResult.flagged">
+          Score {{probeResult.score}}/100 · toxicité {{levelLabel(probeResult.level)}} ·
+          {{probeResult.flagged ? 'serait signalé (Flagged)' : 'serait publié'}}
+          <span *ngIf="probeResult.categories.length"> · {{probeResult.categories.join(', ')}}</span><br>
+          <span class="small">{{probeResult.explanation}}</span>
+        </p>
+        <button class="btn btn-outline" (click)="moderationOpen = false">Fermer</button>
+      </section>
       <section *ngIf="inbox" class="card">
         <h2>Notifications du forum</h2>
         <p *ngIf="!inbox.length">Aucune notification.</p>
@@ -51,7 +136,12 @@ interface Discussion {
         <h2>{{post.title}}</h2><p class="body">{{post.content}}</p>
         <button class="btn btn-outline" (click)="open(post)" [disabled]="busy">Réponses ({{post.commentCount}})</button>
         <section *ngIf="selected === post.id">
-          <p *ngFor="let comment of comments">{{comment.content}}</p>
+          <div class="comment" *ngFor="let comment of comments" [class.flagged-comment]="comment.moderationStatus === 'FLAGGED'">
+            <p>{{comment.content}}</p>
+            <span class="badge level-ELEVEE" *ngIf="comment.moderationStatus === 'FLAGGED'">⚠️ Signalé par la modération IA · en attente de validation</span>
+            <span class="badge" *ngIf="isStaff && comment.toxicityLevel" [ngClass]="'level-' + comment.toxicityLevel">Toxicité {{levelLabel(comment.toxicityLevel)}} · {{comment.toxicityScore}}/100</span>
+            <button class="link danger" *ngIf="isStaff" (click)="removeFromThread(comment)" [disabled]="busy">supprimer</button>
+          </div>
           <label>Votre réponse<textarea class="input-control" [(ngModel)]="reply" maxlength="5000"></textarea></label>
           <button class="btn btn-primary" [disabled]="busy || reply.trim().length < 2" (click)="respond(post)">Répondre</button>
         </section>
@@ -64,6 +154,20 @@ interface Discussion {
     p, label { display:block; margin:10px 0; }
     .body { white-space:pre-wrap; }
     [role=alert] { color:#991b1b; }
+    .warning { background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:10px 12px; border-radius:8px; }
+    .comment { border-left:3px solid #e5e7eb; padding:2px 0 2px 10px; margin:8px 0; }
+    .comment p { margin:4px 0; }
+    .flagged-comment { border-left-color:#f97316; background:#fff7ed; }
+    .badge { display:inline-block; font-size:.78rem; font-weight:600; padding:2px 8px; border-radius:999px; margin-right:6px; background:#f3f4f6; }
+    .level-AUCUNE { background:#dcfce7; color:#166534; } .level-FAIBLE { background:#fef9c3; color:#854d0e; }
+    .level-MOYENNE { background:#ffedd5; color:#9a3412; } .level-ELEVEE { background:#fee2e2; color:#991b1b; }
+    .moderation h3 { margin-top:18px; }
+    .kpis { display:flex; flex-wrap:wrap; gap:8px; } .kpi { background:#f3f4f6; border-radius:8px; padding:6px 10px; }
+    .flagged { border:1px solid #fed7aa; border-radius:10px; padding:10px 12px; margin:12px 0; }
+    .flagged-head { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    blockquote { margin:8px 0; padding:8px 12px; background:#f9fafb; border-radius:6px; white-space:pre-wrap; }
+    .muted { color:#6b7280; } .small { font-size:.82rem; }
+    .danger { color:#b91c1c; } .link { background:none; border:none; cursor:pointer; font:inherit; font-size:.82rem; text-decoration:underline; }
   `]
 })
 export class ForumComponent {
@@ -71,10 +175,19 @@ export class ForumComponent {
   private readonly auth = inject(AuthService);
   private readonly base = environment.gateway + '/api/forum';
   readonly canPublish = this.auth.hasRole('ADMIN', 'DOCTOR') || this.auth.forumModerator();
+  /** Administrateur ou modérateur : accès à la modération IA des commentaires. */
+  readonly isStaff = this.auth.hasRole('ADMIN') || this.auth.forumModerator();
+  readonly levelKeys = ['MOYENNE', 'ELEVEE'];
+  moderationOpen = false;
+  queue: ModeratedComment[] = [];
+  stats?: ModerationStats;
+  probe = '';
+  probeResult?: ToxicityCheck;
+  warning = '';
   posts?: Discussion[];
   categories: {id: number; name: string}[] = [];
   inbox?: {title: string; message: string}[];
-  comments: {content: string}[] = [];
+  comments: ForumComment[] = [];
   selected?: number;
   categoryId?: number;
   writing = false;
@@ -88,6 +201,62 @@ export class ForumComponent {
     this.run(async () => {
       await this.refresh();
       if (this.canPublish) this.categories = await this.get('/categories');
+      if (this.isStaff) this.stats = await this.get<ModerationStats>('/moderation/comments/stats');
+    });
+  }
+
+  levelLabel(level?: string | null): string {
+    return level ? (LEVEL_LABELS[level] ?? level) : '';
+  }
+
+  percent(value: string | number | undefined): string {
+    return typeof value === 'number' ? Math.round(value * 100) + ' %' : '—';
+  }
+
+  // ---------- modération IA (ADMIN / MODERATOR) ----------
+  toggleModeration() {
+    if (this.moderationOpen) { this.moderationOpen = false; return; }
+    this.run(async () => {
+      await this.loadModeration();
+      this.moderationOpen = true;
+    });
+  }
+
+  private async loadModeration() {
+    this.queue = (await this.get<{content: ModeratedComment[]}>('/moderation/comments?status=FLAGGED&size=50')).content;
+    this.stats = await this.get<ModerationStats>('/moderation/comments/stats');
+  }
+
+  approve(c: ModeratedComment) {
+    this.run(async () => {
+      await firstValueFrom(this.http.patch(this.base + '/moderation/comments/' + c.id + '/approve', {}));
+      await this.loadModeration();
+      await this.refresh();
+    });
+  }
+
+  remove(c: ModeratedComment) {
+    if (!confirm('Supprimer définitivement ce commentaire ? Son auteur sera notifié.')) return;
+    this.run(async () => {
+      const reason = (c.toxicityCategories || []).join(', ') || 'Propos inapproprié';
+      await firstValueFrom(this.http.delete(this.base + '/moderation/comments/' + c.id, {params: {reason}}));
+      await this.loadModeration();
+      await this.refresh();
+    });
+  }
+
+  removeFromThread(c: ForumComment) {
+    if (!confirm('Supprimer ce commentaire ? Son auteur sera notifié.')) return;
+    this.run(async () => {
+      await firstValueFrom(this.http.delete(this.base + '/moderation/comments/' + c.id));
+      this.comments = this.comments.filter(x => x.id !== c.id);
+      if (this.moderationOpen) await this.loadModeration();
+    });
+  }
+
+  check() {
+    this.run(async () => {
+      this.probeResult = await firstValueFrom(this.http.post<ToxicityCheck>(this.base + '/moderation/toxicity/check', {text: this.probe}));
     });
   }
 
@@ -137,7 +306,7 @@ export class ForumComponent {
 
   open(post: Discussion) {
     this.run(async () => {
-      this.comments = (await this.get<{content: {content: string}[]}>('/posts/' + post.id + '/comments')).content;
+      this.comments = (await this.get<{content: ForumComment[]}>('/posts/' + post.id + '/comments')).content;
       this.selected = post.id;
       this.reply = '';
     });
@@ -146,9 +315,16 @@ export class ForumComponent {
   respond(post: Discussion) {
     this.run(async () => {
       const body = {authorId: this.auth.profile()!.id, content: this.reply};
-      const comment = await firstValueFrom(this.http.post<{content: string}>(this.base + '/posts/' + post.id + '/comments', body));
+      this.warning = '';
+      const comment = await firstValueFrom(this.http.post<ForumComment>(this.base + '/posts/' + post.id + '/comments', body));
       this.comments.push(comment);
-      post.commentCount++;
+      if (comment.moderationStatus === 'FLAGGED') {
+        // modération IA : commentaire jugé inapproprié → signalé, avertissement à l'auteur
+        this.warning = comment.warning || 'Votre commentaire a été signalé par la modération IA.';
+        if (this.isStaff) this.stats = await this.get<ModerationStats>('/moderation/comments/stats');
+      } else {
+        post.commentCount++;
+      }
       this.reply = '';
     });
   }
