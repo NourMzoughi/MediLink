@@ -351,6 +351,7 @@ export class SidebarComponent {
       icon: '💬',
       colorClass: 'c-purple'
     },
+    { route: '/billing', title: 'Facturation', subtitle: 'Billing Service', icon: '€', colorClass: 'c-blue' },
     {
       route: '/medical-documents',
       title: 'Dossiers Médicaux',
@@ -363,7 +364,7 @@ export class SidebarComponent {
   constructor(public roleCtx: RoleContextService) {}
 
   get permittedMicroservices(): SidebarServiceItem[] {
-    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || this.roleCtx.auth.hasRole('ADMIN'));
+    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || (item.route === '/billing' && this.roleCtx.auth.hasRole('PATIENT')) || this.roleCtx.auth.hasRole('ADMIN'));
   }
 
   get initials(): string {

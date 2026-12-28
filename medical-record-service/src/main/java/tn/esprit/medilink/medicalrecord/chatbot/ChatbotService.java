@@ -47,6 +47,8 @@ public class ChatbotService {
             Today's date: %s.
             """;
 
+    @org.springframework.beans.factory.annotation.Value("${groq.enabled:false}")
+    private boolean enabled;
     private final GroqProperties props;
     private final ChatbotTools tools;
     private final ObjectMapper objectMapper;
@@ -66,7 +68,7 @@ public class ChatbotService {
     }
 
     public ChatResponse chat(ChatRequest request) {
-        if (!props.isConfigured()) {
+        if (!enabled || !props.isConfigured()) {
             return new ChatResponse("The assistant is not configured yet: add your Groq API key in "
                     + "medical-record-service/src/main/resources/application-local.yml (groq.api-key) and restart.",
                     List.of());
@@ -86,7 +88,16 @@ public class ChatbotService {
         try {
             for (int round = 0; round <= MAX_TOOL_ROUNDS; round++) {
                 boolean allowTools = round < MAX_TOOL_ROUNDS;
-                Map<String, Object> message = callGroq(messages, allowTools);
+                Map<String, Object> message;
+                try {
+                    message = callGroq(messages, allowTools);
+                } catch (RestClientResponseException ex) {
+                    if (ex.getStatusCode().value() != 400
+                            || !ex.getResponseBodyAsString().contains("Parsing failed")) throw ex;
+                    messages.add(msg("user", "Retry with one valid tool call at a time. "
+                            + "If the available results suffice, answer directly in plain text."));
+                    message = callGroq(messages, allowTools);
+                }
                 List<Map<String, Object>> toolCalls = castList(message.get("tool_calls"));
 
                 if (toolCalls == null || toolCalls.isEmpty()) {
@@ -133,6 +144,7 @@ public class ChatbotService {
         body.put("temperature", 0.2);
         body.put("max_tokens", 1024);
         if (allowTools) {
+            body.put("parallel_tool_calls", false);
             body.put("tools", tools.definitions());
             body.put("tool_choice", "auto");
         }

@@ -38,6 +38,7 @@ processes = []
 containers = []
 angular_demo = "--angular-demo" in sys.argv
 ms5 = "--ms5" in sys.argv or angular_demo
+billing = "--billing" in sys.argv or angular_demo
 
 def call(base, path, method="GET", data=None, token=None, expected=200, headers=None):
     request = http.Request(base + path, method=method, data=None if data is None else json.dumps(data).encode(),
@@ -86,7 +87,7 @@ def service(name, port, **extra):
     if name == "forum-service":
         settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
     if name == "medical-record-service":
-        settings["GROQ_API_KEY"] = ""
+        settings.update(GROQ_API_KEY="", GROQ_ENABLED="false")
     if name in ("eureka-server", "config-server", "medical-record-service"):
         settings.pop("CONFIG_IMPORT")
     proc = subprocess.Popen([str(java), "-Xmx192m" if ms5 else "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
@@ -131,7 +132,7 @@ def login(role):
     return token, claims["sub"]
 
 try:
-    for port in (9000,8087,8081,8084,8085,8761,8888,15435,13309,15675) + ((8090,13310,8086) if ms5 else ()) + ((4200,) if angular_demo else ()):
+    for port in (9000,8087,8081,8084,8085,8761,8888,15435,13309,15675) + ((8090,13310,8086) if ms5 else ()) + ((8091,13311) if billing else ()) + ((4200,) if angular_demo else ()):
         with socket.socket() as sock:
             sock.settimeout(0.3)
             assert sock.connect_ex(("127.0.0.1",port+offset)) != 0, f"Port occupied: {port}"
@@ -151,6 +152,11 @@ try:
         rdv = container("rdv", "-p",f"127.0.0.1:{13310+offset}:3306","-e","MYSQL_DATABASE=rdv_demo","-e","MYSQL_USER=demo",
                         "-e","MYSQL_PASSWORD="+password,"-e","MYSQL_RANDOM_ROOT_PASSWORD=yes","mysql:8.0")
         wait(lambda: healthy(rdv,"mysql","-h","127.0.0.1","-udemo","-p"+password,"rdv_demo","-e","SELECT 1"),120)
+    if billing:
+        billdb = container("billing-db", "-p",f"127.0.0.1:{13311+offset}:3306","-e","MYSQL_DATABASE=billing_demo",
+                           "-e","MYSQL_USER=demo","-e","MYSQL_PASSWORD="+password,"-e","MYSQL_RANDOM_ROOT_PASSWORD=yes",
+                           "mysql:8.0","--innodb-buffer-pool-size=64M")
+        wait(lambda: healthy(billdb,"mysql","-h","127.0.0.1","-udemo","-p"+password,"billing_demo","-e","SELECT 1"),120)
     roles = ["ADMIN","PATIENT","DOCTOR","VOLUNTEER"]
     print("Logs:", logs, flush=True)
     service("eureka-server",8761)
@@ -193,6 +199,11 @@ try:
                 env=rdv_env, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
         wait(lambda: isinstance(call(endpoint(8090),"/api/appointments"),list))
+    if billing:
+        service("billing-service",8091,
+                BILLING_DB_URL=f"jdbc:mysql://127.0.0.1:{13311+offset}/billing_demo?allowPublicKeyRetrieval=true&sslMode=DISABLED",
+                BILLING_DB_USER="demo", BILLING_DB_PASSWORD=password, MEDILINK_DIRECTORY_KEY=directory_key, **mq)
+        wait(lambda: call(endpoint(8091),"/actuator/health")["status"]=="UP",180)
     service("api-gateway",9000)
     if ms5:
         identities = {role: login(role) for role in roles}
@@ -275,6 +286,12 @@ try:
     if ms5:
         admin = login("ADMIN")[0]
         base = "/api/medical-records"
+        origin = "http://localhost:4200"
+        for path in (base+"?page=0&size=10", base+"/stats"):
+            req = http.Request(GATEWAY+path, headers={"Origin": origin, "Authorization": "Bearer "+admin})
+            with http.urlopen(req, timeout=15) as response:
+                assert response.headers.get_all("Access-Control-Allow-Origin") == [origin], "Invalid MS5 CORS"
+        print("MS5: single CORS origin for records and statistics OK", flush=True)
         call(endpoint(8086),base,expected=401)
         call(endpoint(8086),base,token=login("PATIENT")[0],expected=403)
         call(GATEWAY,base,expected=401)
@@ -350,6 +367,57 @@ try:
             with http.urlopen(request,timeout=30) as response:
                 assert response.read(len(signature)) == signature
         print("MS5: history and document metadata CRUD, PDF and Excel OK", flush=True)
+    if billing:
+        admin = login("ADMIN")[0]
+        patient = login("PATIENT")[0]
+        doctor = login("DOCTOR")[0]
+        volunteer = login("VOLUNTEER")[0]
+        for target in (GATEWAY,endpoint(8091)):
+            call(target,"/api/invoices",expected=401)
+            call(target,"/api/invoices",token=doctor,expected=403)
+            call(target,"/api/invoices",token=volunteer,expected=403)
+            call(target,"/api/payments",token=patient,expected=403)
+        invoice_body = dict(invoiceNumber="DEMO-"+suffix,patientId=ids["PATIENT"],
+            consultationId=cid if ms5 else None,totalAmount=100,status="PENDING",issueDate=date[:10],dueDate=end[:10],
+            items=[dict(description="Fictitious service",quantity=2,unitPrice=50)])
+        invoice=call(GATEWAY,"/api/invoices","POST",invoice_body,admin,201)
+        inv=invoice["id"]
+        call(GATEWAY,"/api/invoices","POST",invoice_body,admin,409)
+        call(GATEWAY,"/api/invoices","POST",dict(invoice_body,invoiceNumber="BAD-"+suffix,totalAmount=99),admin,400)
+        call(GATEWAY,"/api/invoices","POST",dict(invoice_body,invoiceNumber="BAD-ROLE-"+suffix,patientId=ids["DOCTOR"]),admin,400)
+        assert call(GATEWAY,f"/api/invoices/{inv}/items",token=patient)[0]["lineTotal"]==100
+        assert call(endpoint(8091),f"/api/invoices/{inv}",token=patient)["patientId"]==ids["PATIENT"]
+        other=call(USER,"/api/users","POST",dict(keycloakId="synthetic-"+suffix,firstName="Fictitious",lastName="Other",
+                    email="other-"+suffix+"@example.invalid",role="PATIENT",status="ACTIVE"),token=admin)["id"]
+        if ms5:
+            call(GATEWAY,"/api/invoices","POST",dict(invoice_body,invoiceNumber="WRONG-LINK-"+suffix,patientId=other),admin,400)
+        foreign=call(GATEWAY,"/api/invoices","POST",dict(invoice_body,invoiceNumber="OTHER-"+suffix,
+                        patientId=other,consultationId=None),admin,201)["id"]
+        for target in (GATEWAY,endpoint(8091)):
+            call(target,f"/api/invoices/{foreign}",token=patient,expected=403)
+            call(target,f"/api/invoices/{foreign}/pdf",token=patient,expected=403)
+            assert all(i["patientId"]==ids["PATIENT"] for i in call(target,"/api/invoices",token=patient))
+        call(GATEWAY,"/api/invoices","POST",invoice_body,patient,403)
+        assert "score" in call(GATEWAY,f"/api/risk/invoices/{inv}",token=admin)
+        assert "reply" in call(GATEWAY,"/api/chat","POST",dict(message="Combien de factures"),admin)
+        pay=dict(invoice=dict(id=inv),amount=40,method="CASH",status="COMPLETED",transactionReference="PAY-"+suffix)
+        call(GATEWAY,"/api/payments","POST",pay,admin,201)
+        call(GATEWAY,"/api/payments","POST",pay,admin,409)
+        call(GATEWAY,"/api/payments","POST",dict(pay,amount=61,transactionReference="EXCESS-"+suffix),admin,400)
+        call(GATEWAY,"/api/payments","POST",dict(pay,amount=60,transactionReference="FINAL-"+suffix),admin,201)
+        assert call(GATEWAY,f"/api/invoices/{inv}",token=patient)["status"]=="PAID"
+        request=http.Request(GATEWAY+f"/api/invoices/{inv}/pdf",headers={"Authorization":"Bearer "+patient,"Origin":"http://localhost:4200"})
+        with http.urlopen(request,timeout=20) as response:
+            assert response.read(4)==b"%PDF"
+            assert response.headers.get_all("Access-Control-Allow-Origin")==["http://localhost:4200"]
+        print("Billing: active profile, owner, roles, references, line totals, duplicate, payment, risk, chat and PDF OK",flush=True)
+        # Technical Rabbit test only, no automatic invoicing contract.
+        request=http.Request(endpoint(8091)+"/api/rabbit-test/send",method="POST",headers={"Authorization":"Bearer "+admin})
+        try:
+            http.urlopen(request,timeout=10)
+            raise AssertionError("Technical Rabbit endpoint enabled")
+        except urllib.error.HTTPError as error:
+            assert error.code in (403,404)
     if angular_demo:
         with (logs/"angular.log").open("wb") as output:
             processes.append(subprocess.Popen(["node", "node_modules/@angular/cli/bin/ng.js", "serve",
