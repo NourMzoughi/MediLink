@@ -26,6 +26,7 @@ public class UserSecurityService {
             return false;
         }
         return userProfileRepository.findById(userId)
+                .filter(profile -> profile.getStatus().name().equals("ACTIVE"))
                 .map(profile -> keycloakId.equals(profile.getKeycloakId()))
                 .orElse(false);
     }

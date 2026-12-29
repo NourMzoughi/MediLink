@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.donsang.entity.Don;
 import tn.esprit.donsang.entity.StatutDon;
+import tn.esprit.donsang.dto.AnalyseStocksResponse;
+import tn.esprit.donsang.service.AnalyseStocksService;
 import tn.esprit.donsang.service.DonService;
 
 import java.util.List;
@@ -19,6 +21,7 @@ import java.util.Map;
 public class DonController {
 
     private final DonService donService;
+    private final AnalyseStocksService analyseStocksService;
 
     @GetMapping
     @Operation(summary = "Lister tous les dons")
@@ -37,6 +40,10 @@ public class DonController {
     public Map<String, Object> eligibilite(@PathVariable Long donneurId) {
         return donService.verifierEligibilite(donneurId);
     }
+
+    @GetMapping("/analyse-ia")
+    @Operation(summary = "Analyse IA des stocks de sang (recommandations ; règles métier si l'IA n'est pas configurée)")
+    public AnalyseStocksResponse analyseIa() { return analyseStocksService.analyser(); }
 
     @GetMapping("/statistiques")
     @Operation(summary = "Nombre de dons effectués par groupe sanguin")

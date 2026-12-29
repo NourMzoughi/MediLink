@@ -18,7 +18,7 @@ spring:
           globalcors:
             cors-configurations:
               '[/**]':
-                allowedOrigins: ["http://localhost:4200", "http://127.0.0.1:4200"]
+                allowedOrigins: ["http://localhost:4200"]
                 allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
                 allowedHeaders: "*"
           httpclient:
@@ -55,6 +55,12 @@ spring:
               uri: lb://medical-record-service
               predicates:
                 - Path=/api/medical-records/**
+              filters:
+                - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Expose-Headers, RETAIN_UNIQUE
+            - id: billing-service
+              uri: lb://billing-service
+              predicates:
+                - Path=/api/invoices/**,/api/payments/**,/api/risk/**,/api/chat
 
 eureka:
   client:
@@ -74,4 +80,4 @@ management:
 
 logging:
   level:
-    org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: DEBUG
+    org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: INFO

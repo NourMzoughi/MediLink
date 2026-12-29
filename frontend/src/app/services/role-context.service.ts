@@ -1,25 +1,20 @@
-import { Injectable, signal } from '@angular/core';
-import { DemoRole } from '../models/medical.models';
+import { Injectable, computed, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../auth/auth.service';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class RoleContextService {
-  readonly currentRole = signal<DemoRole>('ADMIN');
-  readonly currentUserId = signal<number>(1);
-  readonly currentUserName = signal<string>('Dhia');
-
-  setRole(role: DemoRole): void {
-    this.currentRole.set(role);
-    if (role === 'PATIENT') {
-      this.currentUserId.set(101);
-      this.currentUserName.set('Dhia (Patient #101)');
-    } else if (role === 'DOCTOR') {
-      this.currentUserId.set(1);
-      this.currentUserName.set('Dr. Specialist #1');
-    } else {
-      this.currentUserId.set(1);
-      this.currentUserName.set('Dhia');
-    }
+  constructor(public readonly auth: AuthService, private http: HttpClient) {}
+  readonly currentRole = this.auth.role;
+  readonly currentUserId = computed(() => this.auth.profile()?.id ?? 0);
+  readonly currentUserName = this.auth.name;
+  readonly doctors = signal<{id: number; firstName: string; lastName: string}[]>([]);
+  loadDoctors(): void {
+    if (!this.auth.hasRole('ADMIN')) return;
+    this.http.get<{id: number; firstName: string; lastName: string; role: string; status: string}[]>(environment.gateway + '/api/users').subscribe({
+      next: users => this.doctors.set(users.filter(user => user.role === 'DOCTOR' && user.status === 'ACTIVE')),
+      error: () => this.doctors.set([])
+    });
   }
 }

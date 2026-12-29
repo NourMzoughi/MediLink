@@ -42,7 +42,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Doctor profile or license number already exists")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public DoctorProfileResponse createDoctor(@Valid @RequestBody DoctorProfileRequest request) {
         UserProfile user = userProfileService.getUserById(request.getUserId());
@@ -104,7 +104,7 @@ public class DoctorProfileController {
             @ApiResponse(responseCode = "404", description = "Doctor profile not found"),
             @ApiResponse(responseCode = "409", description = "License number already in use")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public DoctorProfileResponse updateDoctor(@PathVariable Long id,
                                               @Valid @RequestBody DoctorProfileRequest request) {

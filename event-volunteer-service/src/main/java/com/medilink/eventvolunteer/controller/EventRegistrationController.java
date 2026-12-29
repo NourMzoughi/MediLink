@@ -1,5 +1,7 @@
 package com.medilink.eventvolunteer.controller;
 
+import org.springframework.security.access.prepost.*;
+
 import com.medilink.eventvolunteer.dto.EventRegistrationRequest;
 import com.medilink.eventvolunteer.dto.EventRegistrationResponse;
 import com.medilink.eventvolunteer.entity.EventRegistration;
@@ -41,11 +43,13 @@ public class EventRegistrationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','VOLUNTEER') and @identity.active()")
+    @PostFilter("@identity.owns(filterObject.userId())")
     public List<EventRegistrationResponse> findAll() {
         return service.findAll()
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     // GET : Rechercher une inscription
@@ -60,6 +64,8 @@ public class EventRegistrationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','VOLUNTEER') and @identity.active()")
+    @PostAuthorize("@identity.owns(returnObject.userId())")
     public EventRegistrationResponse findById(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -86,6 +92,7 @@ public class EventRegistrationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','VOLUNTEER') and @identity.active() and @identity.owns(#request.userId())")
     public ResponseEntity<EventRegistrationResponse> register(
             @Valid @RequestBody EventRegistrationRequest request) {
 
@@ -113,6 +120,7 @@ public class EventRegistrationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/confirm")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public EventRegistrationResponse confirm(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -133,6 +141,7 @@ public class EventRegistrationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','VOLUNTEER') and @identity.active() and @identity.registrationOwner(#id)")
     public EventRegistrationResponse cancel(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 

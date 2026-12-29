@@ -84,6 +84,20 @@ class HealthEventDiscussionServiceTest {
     }
 
     @Test
+    void snapshotInMessageIsUsedWithoutCallingEventService() {
+        HealthEventSummary snapshot = new HealthEventSummary(null, "Collecte fictive", "Collecte universitaire",
+                "BLOOD_DONATION", "Tunis", "Centre fictif", LocalDateTime.of(2026, 12, 15, 10, 0),
+                LocalDateTime.of(2026, 12, 15, 12, 0), 12, null, 1L);
+        VolunteerDomainEvent message = new VolunteerDomainEvent(UUID.randomUUID(), "HealthEventPublished",
+                "2026-12-08T10:00:00Z", 1, 17L, null, snapshot);
+
+        assertThat(service.republish(message)).contains(77L);
+
+        verifyNoInteractions(eventVolunteerClient);
+        verify(postService).createSystemPost(eq(bloodDonation), eq(1L), eq("Événement : Collecte fictive"), anyString());
+    }
+
+    @Test
     void duplicateMessageIsIgnored() {
         UUID id = UUID.randomUUID();
         when(processedMessages.claim(id, "HealthEventPublished")).thenReturn(0);

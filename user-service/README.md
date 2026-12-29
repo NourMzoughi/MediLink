@@ -15,10 +15,7 @@ Microservice de gestion des utilisateurs et de leurs profils (Patients, Médecin
 
 ## Sécurité Keycloak (JWT & rôles)
 
-Lorsque `user.security.enabled=true` (`USER_SECURITY_ENABLED=true`), `user-service` valide les jetons JWT émis par Keycloak (`realm: medilink`, port `8180`) et applique les rôles `ADMIN`, `DOCTOR`, `PATIENT`, `VOLUNTEER` :
-- Démarrer Keycloak : `docker compose -f ../docker/keycloak-demo.yml up -d --wait`
-- Console Keycloak : `http://localhost:8180` (`admin` / `admin`)
-- Nouvel endpoint profil connecté : `GET /api/users/me` (retourne le profil correspondant au `sub` Keycloak du token)
+Le service exige un JWT Keycloak du realm medilink avec audience medilink-api. Les quatre rôles métier proviennent de realm_access.roles. GET /api/users/me résout le profil depuis sub. Les appels internes Event utilisent également le JWT. Le répertoire technique Blood/RDV utilise une clé locale générée au démarrage. Voir le [guide équipe](../docs/KEYCLOAK_TEAM_GUIDE.md) et la [matrice des droits](../docs/TEAM_KEYCLOAK_SYNC_REPORT.md).
 
 ## Messagerie asynchrone (RabbitMQ)
 
@@ -39,11 +36,7 @@ File dédiée : `medilink.notification.user.v1` (DLQ : `medilink.notification.us
 
 ## Docker
 
-Un `Dockerfile` multi-stage (Java 17) et un fichier `docker-compose.yml` autonome sont disponibles dans `user-service/` :
-```powershell
-docker build -t medilink-user-service:latest .
-docker compose up -d --build
-```
+Le Dockerfile Java 17 permet de construire le service. Le lanceur commun utilise le JAR Maven et fournit les paramètres du Config Server, de RabbitMQ, d'Eureka et de MySQL.
 
 ## Swagger UI
 

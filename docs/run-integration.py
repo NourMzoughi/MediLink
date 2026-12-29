@@ -11,7 +11,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": 9000,
+GATEWAY_PORT = int(os.environ.get("MEDILINK_GATEWAY_PORT", "9000"))
+PORTS = {"eureka-server": 8761, "config-server": 8888, "api-gateway": GATEWAY_PORT,
          "user-service": 8081, "blood-donation-service": 8085, "event-volunteer-service": 8087,
          "appointment-service": 8090, "forum-service": 8084}
 
@@ -66,12 +67,13 @@ def start_all(env_file):
     checks = [
         ("eureka-server", 8761, "/eureka/apps"),
         ("config-server", 8888, "/blood-donation-service/default"),
+        ("config-server", 8888, "/forum-service/default"),
         ("user-service", 8081, "/api/users"),
         ("blood-donation-service", 8085, "/api/campagnes"),
         ("event-volunteer-service", 8087, "/api/events"),
         ("forum-service", 8084, "/api/forum/categories"),
         ("appointment-service", 8090, "/api/appointments"),
-        ("api-gateway", 9000, "/actuator/health"),
+        ("api-gateway", GATEWAY_PORT, "/actuator/health"),
     ]
     for name, port, path in checks:
         if name == "user-service":
@@ -103,7 +105,7 @@ def start_all(env_file):
         try:
             instances = registered_users()
             if len(instances) == 1 and instances[0]["status"] == "UP" and int(instances[0]["port"]["$"]) == 8081:
-                if all(ready("http://127.0.0.1:9000" + path) for path in
+                if all(ready(f"http://127.0.0.1:{GATEWAY_PORT}" + path) for path in
                        ("/api/users", "/api/events", "/api/forum/categories", "/api/appointments", "/api/campagnes")):
                     return 0
         except OSError:
@@ -160,7 +162,7 @@ def main():
                        EVENT_DB_URL="jdbc:postgresql://localhost:5433/healthevent_demo")
         else:
             env.update(DB_URL="jdbc:h2:file:./data/integration/campaigns", DB_USERNAME="sa",
-                       DB_PASSWORD="", SPRING_H2_CONSOLE_ENABLED="false", BLOOD_DONATION_SEED_DATA="false")
+                       DB_PASSWORD="", SPRING_H2_CONSOLE_ENABLED="false", BLOOD_DONATION_SEED_DATA="false", USER_VALIDATION_ENABLED="true")
     log = module / "target" / "integration.log"
     return subprocess.call(["java", "-jar", str(jar), "--logging.file.name=" + str(log)], cwd=module, env=env)
 

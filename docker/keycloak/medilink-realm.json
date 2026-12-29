@@ -1,127 +1,188 @@
 {
   "realm": "medilink",
   "enabled": true,
-  "displayName": "MediLink",
+  "sslRequired": "external",
+  "registrationAllowed": false,
   "roles": {
     "realm": [
       {
-        "name": "ADMIN",
-        "description": "Administrateur de la plateforme MediLink"
+        "name": "ADMIN"
       },
       {
-        "name": "DOCTOR",
-        "description": "Médecin sur la plateforme MediLink"
+        "name": "PATIENT"
       },
       {
-        "name": "PATIENT",
-        "description": "Patient sur la plateforme MediLink"
+        "name": "DOCTOR"
       },
       {
-        "name": "VOLUNTEER",
-        "description": "Bénévole sur la plateforme MediLink"
+        "name": "VOLUNTEER"
       }
     ]
   },
-  "clients": [
+  "users": [
     {
-      "clientId": "medilink-client",
-      "name": "MediLink Client",
+      "username": "admin.medilink",
       "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
-      "redirectUris": [
-        "http://localhost:8081/*",
-        "http://127.0.0.1:8081/*",
-        "http://localhost:9000/*",
-        "http://127.0.0.1:9000/*",
-        "http://localhost:4200/*",
-        "http://127.0.0.1:4200/*"
+      "firstName": "ADMIN",
+      "lastName": "Demo",
+      "email": "admin@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "ADMIN"
       ],
-      "webOrigins": [
-        "*"
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${DEMO_ADMIN_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "patient.medilink",
+      "enabled": true,
+      "firstName": "PATIENT",
+      "lastName": "Demo",
+      "email": "patient@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "PATIENT"
       ],
-      "defaultClientScopes": [
-        "basic",
-        "web-origins",
-        "acr",
-        "profile",
-        "roles",
-        "email"
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${DEMO_PATIENT_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "doctor.medilink",
+      "enabled": true,
+      "firstName": "DOCTOR",
+      "lastName": "Demo",
+      "email": "doctor@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "DOCTOR"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${DEMO_DOCTOR_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "volunteer.medilink",
+      "enabled": true,
+      "firstName": "VOLUNTEER",
+      "lastName": "Demo",
+      "email": "volunteer@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "VOLUNTEER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${DEMO_VOLUNTEER_PASSWORD}"
+        }
       ]
     }
   ],
-  "users": [
+  "clients": [
     {
-      "username": "admin-demo",
+      "clientId": "medilink-angular",
+      "protocol": "openid-connect",
       "enabled": true,
-      "emailVerified": true,
-      "firstName": "Admin",
-      "lastName": "MediLink",
-      "email": "admin-demo@medilink.invalid",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "admin-demo",
-          "temporary": false
-        }
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
       ],
-      "realmRoles": [
-        "ADMIN"
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/signed-out"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "email"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "MediLink API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "medilink-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
       ]
     },
     {
-      "username": "doctor-demo",
+      "clientId": "medilink-api",
+      "protocol": "openid-connect",
       "enabled": true,
-      "emailVerified": true,
-      "firstName": "Doctor",
-      "lastName": "MediLink",
-      "email": "doctor-demo@medilink.invalid",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "doctor-demo",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "DOCTOR"
-      ]
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
     },
     {
-      "username": "patient-demo",
+      "clientId": "medilink-postman",
+      "protocol": "openid-connect",
       "enabled": true,
-      "emailVerified": true,
-      "firstName": "Patient",
-      "lastName": "MediLink",
-      "email": "patient-demo@medilink.invalid",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "patient-demo",
-          "temporary": false
-        }
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "https://oauth.pstmn.io/v1/browser-callback",
+        "https://oauth.pstmn.io/v1/callback"
       ],
-      "realmRoles": [
-        "PATIENT"
-      ]
-    },
-    {
-      "username": "volunteer-demo",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Volunteer",
-      "lastName": "MediLink",
-      "email": "volunteer-demo@medilink.invalid",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "volunteer-demo",
-          "temporary": false
-        }
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile",
+        "email"
       ],
-      "realmRoles": [
-        "VOLUNTEER"
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "MediLink API",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "medilink-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
       ]
     }
   ]

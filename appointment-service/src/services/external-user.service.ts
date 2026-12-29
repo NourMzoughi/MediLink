@@ -26,10 +26,12 @@ export class ExternalUserService {
   public static async getPatient(patientId: number): Promise<UserSummary> {
     try {
       const response = await axios.get<UserSummary>(`${USER_SERVICE_URL}/${patientId}`, {
-        timeout: 2500
+        timeout: 2500, maxRedirects: 0,
+        headers: { 'X-Directory-Key': process.env.MEDILINK_DIRECTORY_KEY }
       });
       return response.data;
     } catch (err: any) {
+      if (process.env.MEDILINK_DIRECTORY_KEY) throw err;
       // Fallback mock for testing in standalone mode
       return {
         id: patientId,
@@ -47,10 +49,12 @@ export class ExternalUserService {
   public static async getDoctor(doctorId: number): Promise<UserSummary> {
     try {
       const response = await axios.get<UserSummary>(`${USER_SERVICE_URL}/${doctorId}`, {
-        timeout: 2500
+        timeout: 2500, maxRedirects: 0,
+        headers: { 'X-Directory-Key': process.env.MEDILINK_DIRECTORY_KEY }
       });
       return response.data;
     } catch (err: any) {
+      if (process.env.MEDILINK_DIRECTORY_KEY) throw err;
       // Fallback mock for testing in standalone mode
       const specialties = ['Cardiologist', 'General Practitioner', 'Dermatologist', 'Pediatrician'];
       return {

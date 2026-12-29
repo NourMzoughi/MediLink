@@ -1,0 +1,73 @@
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  <div class="d-flex gap-2 flex-grow-1" style="max-width: 560px">
+    <div class="input-group">
+      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+      <input class="form-control" type="search" placeholder="Search note text, doctor or consultation id…"
+             (input)="onSearch($any($event.target).value)">
+      @if (loading) { <span class="input-group-text bg-white"><span class="spinner-border spinner-border-sm text-primary"></span></span> }
+    </div>
+    <input class="form-control" style="max-width: 140px" type="number" min="1" placeholder="Doctor id"
+           [(ngModel)]="query.doctorId" (ngModelChange)="onFilterChange()">
+  </div>
+  <button class="btn btn-primary" (click)="openCreate()"><i class="bi bi-plus-lg me-1"></i>Add note</button>
+</div>
+
+@if (error) { <div class="alert alert-danger py-2">{{ error }}</div> }
+
+@if (showForm) {
+  <form class="border rounded p-3 mb-3 bg-light" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="row g-2">
+      <div class="col-md-3">
+        <label class="form-label small" for="n-doc">Doctor ID *</label>
+        <input id="n-doc" type="number" min="1" class="form-control" formControlName="doctorId"
+               [class.is-invalid]="form.controls.doctorId.invalid && form.controls.doctorId.touched">
+        <div class="invalid-feedback">Doctor id is required.</div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small" for="n-cons">Consultation ID</label>
+        <input id="n-cons" type="number" min="1" class="form-control" formControlName="consultationId">
+      </div>
+      <div class="col-12">
+        <label class="form-label small" for="n-content">Content *</label>
+        <textarea id="n-content" rows="3" class="form-control" formControlName="content"
+                  [class.is-invalid]="form.controls.content.invalid && form.controls.content.touched"></textarea>
+        <div class="invalid-feedback">Content is required (max 4000 chars).</div>
+      </div>
+    </div>
+    <div class="form-text">Doctor and consultation ids are checked against user-service / appointment-service (OpenFeign) when they are online.</div>
+    <div class="d-flex justify-content-end gap-2 mt-3">
+      <button type="button" class="btn btn-light" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving">{{ editingId ? 'Update' : 'Add' }}</button>
+    </div>
+  </form>
+}
+
+<div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light">
+      <tr>
+        <th class="sortable" (click)="sort('createdAt')">Date <i class="bi" [class]="sortIcon(query, 'createdAt')"></i></th>
+        <th class="sortable" (click)="sort('doctorId')">Doctor <i class="bi" [class]="sortIcon(query, 'doctorId')"></i></th>
+        <th class="sortable" (click)="sort('consultationId')">Consultation <i class="bi" [class]="sortIcon(query, 'consultationId')"></i></th>
+        <th>Content</th>
+        <th class="text-end">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (n of items; track n.id) {
+        <tr>
+          <td class="text-nowrap">{{ n.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+          <td>Doctor #{{ n.doctorId }}</td>
+          <td>{{ n.consultationId ? '#' + n.consultationId : '—' }}</td>
+          <td style="white-space: pre-line">{{ n.content }}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary" (click)="openEdit(n)"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger ms-1" (click)="remove(n)"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="text-center text-muted py-4">No note found.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

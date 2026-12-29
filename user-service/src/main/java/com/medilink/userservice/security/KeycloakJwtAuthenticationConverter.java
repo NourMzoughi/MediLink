@@ -13,10 +13,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Extrait les rôles Keycloak (realm_access.roles et resource_access.*.roles)
- * et les convertit en GrantedAuthority Spring Security préfixés par "ROLE_".
- */
 public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private final JwtGrantedAuthoritiesConverter scopeConverter = new JwtGrantedAuthoritiesConverter();
@@ -25,7 +21,7 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
     public AbstractAuthenticationToken convert(Jwt jwt) {
         Set<GrantedAuthority> authorities = new HashSet<>(scopeConverter.convert(jwt));
         extractRealmRoles(jwt, authorities);
-        extractResourceRoles(jwt, authorities);
+
 
         String principal = jwt.getClaimAsString("preferred_username");
         if (principal == null || principal.isBlank()) {
@@ -41,27 +37,10 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
         }
     }
 
-    private static void extractResourceRoles(Jwt jwt, Set<GrantedAuthority> authorities) {
-        Object resourceAccessObj = jwt.getClaim("resource_access");
-        if (resourceAccessObj instanceof Map<?, ?> resourceAccess) {
-            for (Object clientObj : resourceAccess.values()) {
-                if (clientObj instanceof Map<?, ?> clientMap) {
-                    addRoles(clientMap.get("roles"), authorities);
-                }
-            }
-        }
-    }
-
-    private static void addRoles(Object rolesObj, Set<GrantedAuthority> authorities) {
-        if (rolesObj instanceof Collection<?> roles) {
-            for (Object roleObj : roles) {
-                if (roleObj != null) {
-                    String role = roleObj.toString().trim().toUpperCase();
-                    if (!role.isEmpty()) {
-                        String authority = role.startsWith("ROLE_") ? role : "ROLE_" + role;
-                        authorities.add(new SimpleGrantedAuthority(authority));
-                    }
-                }
+    private static void addRoles(Object roles, Set<GrantedAuthority> authorities) {
+        if (roles instanceof Collection<?> values) {
+            for (String role : Set.of("ADMIN", "PATIENT", "VOLUNTEER", "DOCTOR")) {
+                if (values.contains(role)) authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
             }
         }
     }

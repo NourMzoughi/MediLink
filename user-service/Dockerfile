@@ -4,7 +4,7 @@ WORKDIR /app
 ENV MAVEN_OPTS="-Djava.net.preferIPv4Stack=true"
 COPY pom.xml .
 COPY src ./src
-RUN mvn -B -DskipTests package
+RUN mvn -B package
 
 # ---------- run ----------
 FROM eclipse-temurin:17-jre

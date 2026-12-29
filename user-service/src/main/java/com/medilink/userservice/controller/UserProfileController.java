@@ -112,7 +112,7 @@ public class UserProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Email already in use")
     })
-    @PreAuthorize("hasRole('ADMIN') or @userSecurity.isOwner(#id, authentication)")
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public UserProfileResponse updateUser(
             @PathVariable Long id,

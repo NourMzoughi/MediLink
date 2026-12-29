@@ -85,7 +85,7 @@ docker compose up -d --build
 ```bash
 docker compose up -d forum-db rabbitmq
 ```
-Par défaut le service se connecte à `localhost:5433/forum_db` (medilink / medilink). Cinq catégories de santé sont créées au premier démarrage.
+Par défaut le service se connecte à `localhost:5434/forum_db` (medilink / medilink), la base du `docker-compose.yml` autonome du forum. Cinq catégories de santé sont créées au premier démarrage.
 
 **Tests** : `mvnw test` (Windows : `mvnw.cmd test`) — tests unitaires des règles métier + scénario complet sur H2.
 
@@ -154,3 +154,32 @@ Si event-volunteer-service ne répond pas, une discussion générique « Nouvel 
 `medilink.event-volunteer.health-event.published.v1` et le corps
 `{"eventId":"11111111-1111-1111-1111-111111111111","eventType":"HealthEventPublished","occurredAt":"2026-12-01T10:00:00Z","schemaVersion":1,"healthEventId":42}`,
 puis `GET /api/forum/posts?q=Événement` dans Swagger.
+
+## Intégration MediLink (branche `integration/medilink-with-forum`)
+
+Le forum est lancé avec le reste de la plateforme par `start-demo.cmd` (voir `docs/FORUM_INTEGRATION.md`).
+
+| Élément | Valeur en intégration |
+|---|---|
+| Port | `8084`, enregistré dans Eureka sous `FORUM-SERVICE` |
+| Gateway | `http://localhost:9000/api/forum/**` → `lb://forum-service` |
+| Base | `forum_demo` dans le PostgreSQL partagé (`localhost:5433`, conteneur `medilink-event-postgres`) |
+| RabbitMQ | broker partagé `medilink-event-rabbitmq`, identifiants de `docker/.env` |
+| OpenFeign | `user-service` réel : `status` doit valoir `ACTIVE` (`INACTIVE` / `SUSPENDED` → 400) |
+| Consomme | `HealthEventPublished` v1 avec la photographie `healthEvent` (sans rappel HTTP) |
+
+## Config Server
+
+Le forum est client du Config Server de l'équipe (`spring-cloud-starter-config`) :
+
+- import optionnel : `spring.config.import=optional:configserver:http://localhost:8888` (variable `CONFIG_IMPORT`) ;
+- fichier central : `config-server/src/main/resources/config/forum-service.yml` (seuil de modération, exchange et files RabbitMQ, catégories, délais OpenFeign) ;
+- vérification : `GET http://localhost:8888/forum-service/default`, puis `GET /api/forum/settings` → `"configSource": "config-server"` (ou `local` si le Config Server est éteint) ;
+- le Config Server et le forum sont tous deux enregistrés dans Eureka (`CONFIG-SERVER`, `FORUM-SERVICE`).
+
+## Modération IA des commentaires
+
+Chaque commentaire est analysé automatiquement (NLP + modèle de Machine Learning bayésien naïf + IA générative facultative) :
+score de toxicité 0-100, niveau Aucune / Faible / Moyenne / Élevée. À partir de 50, il est signalé (`FLAGGED`) : l'auteur
+reçoit un avertissement, le commentaire est masqué aux autres membres, et un administrateur le valide ou le supprime
+(`/api/forum/moderation/comments`). Détails : [docs/MODERATION_IA.md](../docs/MODERATION_IA.md).

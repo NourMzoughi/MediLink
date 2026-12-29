@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import com.medilink.forum.security.CurrentUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,9 +35,11 @@ public class ForumPostController {
     public static final String USER_HEADER = "X-User-Id";
 
     private final ForumPostService postService;
+    private final CurrentUser currentUser;
 
-    public ForumPostController(ForumPostService postService) {
+    public ForumPostController(ForumPostService postService, CurrentUser currentUser) {
         this.postService = postService;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
@@ -60,6 +63,7 @@ public class ForumPostController {
     @PostMapping
     @Operation(summary = "Créer une publication")
     public ResponseEntity<PostResponse> create(@Valid @RequestBody PostCreateRequest request) {
+        currentUser.assertActsAs(request.authorId());
         return ResponseEntity.status(HttpStatus.CREATED).body(postService.create(request));
     }
 
@@ -69,18 +73,21 @@ public class ForumPostController {
                                @Parameter(description = "Id de l'utilisateur courant")
                                @RequestHeader(USER_HEADER) Long currentUserId,
                                @Valid @RequestBody PostUpdateRequest request) {
+        currentUser.assertActsAs(currentUserId);
         return postService.update(id, currentUserId, request);
     }
 
     @PatchMapping("/{id}/close")
     @Operation(summary = "Fermer sa publication (plus de commentaires)")
     public PostResponse close(@PathVariable Long id, @RequestHeader(USER_HEADER) Long currentUserId) {
+        currentUser.assertActsAs(currentUserId);
         return postService.close(id, currentUserId);
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer sa publication (suppression logique)")
     public ResponseEntity<Void> delete(@PathVariable Long id, @RequestHeader(USER_HEADER) Long currentUserId) {
+        currentUser.assertActsAs(currentUserId);
         postService.delete(id, currentUserId);
         return ResponseEntity.noContent().build();
     }

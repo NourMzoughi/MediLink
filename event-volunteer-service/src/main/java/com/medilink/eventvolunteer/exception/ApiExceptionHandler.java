@@ -78,8 +78,20 @@ public class ApiExceptionHandler {
         return error(HttpStatus.CONFLICT, "CONCURRENT_UPDATE", "Modification concurrente, réessayez", request, List.of());
     }
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<?> forbidden() {
+        return ResponseEntity.status(403).body(java.util.Map.of("status", 403, "code", "FORBIDDEN"));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> unexpected(Exception ex, HttpServletRequest request) {
+        // Method-security expressions can wrap domain failures from identity lookups.
+        if (ex instanceof IllegalArgumentException) {
+            for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+                if (cause instanceof UserDirectoryException directoryError) return directory(directoryError, request);
+                if (cause instanceof ResponseStatusException businessError) return business(businessError, request);
+            }
+        }
         if (ex instanceof ErrorResponse frameworkError) {
             var status = frameworkError.getStatusCode();
             return ResponseEntity.status(status).headers(frameworkError.getHeaders())

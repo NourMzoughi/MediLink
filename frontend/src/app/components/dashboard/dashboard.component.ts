@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AppointmentService } from '../../services/appointment.service';
 import { AvailabilityService } from '../../services/availability.service';
+import { AuthService } from '../../auth/auth.service';
 import { Appointment } from '../../models/medical.models';
 
 @Component({
@@ -11,6 +12,12 @@ import { Appointment } from '../../models/medical.models';
   imports: [CommonModule, RouterModule],
   template: `
     <div class="page-wrapper">
+      <div *ngIf="!auth.hasRole('ADMIN')" class="card">
+        <h1 class="page-title">Bienvenue {{ auth.name() }}</h1>
+        <p class="page-subtitle">Accédez aux événements et à votre espace de participation.</p>
+        <a routerLink="/events" class="btn btn-primary" style="margin-top:16px">Voir les événements</a>
+      </div>
+      <ng-container *ngIf="auth.hasRole('ADMIN')">
       <div class="page-header">
         <div>
           <h1 class="page-title">Administration MediLink</h1>
@@ -127,6 +134,7 @@ import { Appointment } from '../../models/medical.models';
           </table>
         </div>
       </div>
+      </ng-container>
     </div>
   `,
   styles: [`
@@ -202,10 +210,12 @@ export class DashboardComponent implements OnInit {
 
   constructor(
     private appointmentService: AppointmentService,
-    private availabilityService: AvailabilityService
+    private availabilityService: AvailabilityService,
+    public auth: AuthService
   ) {}
 
   ngOnInit(): void {
+    if (!this.auth.hasRole('ADMIN')) return;
     this.loading = true;
     this.appointmentService.getAppointments().subscribe({
       next: (list) => {

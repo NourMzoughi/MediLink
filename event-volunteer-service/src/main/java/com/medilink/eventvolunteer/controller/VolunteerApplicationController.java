@@ -1,5 +1,7 @@
 package com.medilink.eventvolunteer.controller;
 
+import org.springframework.security.access.prepost.*;
+
 import com.medilink.eventvolunteer.dto.VolunteerApplicationRequest;
 import com.medilink.eventvolunteer.dto.VolunteerApplicationResponse;
 import com.medilink.eventvolunteer.entity.VolunteerApplication;
@@ -41,11 +43,13 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active()")
+    @PostFilter("@identity.owns(filterObject.userId())")
     public List<VolunteerApplicationResponse> findAll() {
         return service.findAll()
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     // GET : Rechercher une candidature
@@ -60,6 +64,8 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active()")
+    @PostAuthorize("@identity.owns(returnObject.userId())")
     public VolunteerApplicationResponse findById(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -86,6 +92,7 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active() and @identity.owns(#request.userId())")
     public ResponseEntity<VolunteerApplicationResponse> apply(
             @Valid @RequestBody VolunteerApplicationRequest request) {
 
@@ -113,6 +120,7 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/accept")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public VolunteerApplicationResponse accept(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -133,6 +141,7 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/reject")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public VolunteerApplicationResponse reject(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -153,6 +162,7 @@ public class VolunteerApplicationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active() and @identity.applicationOwner(#id)")
     public VolunteerApplicationResponse cancel(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 

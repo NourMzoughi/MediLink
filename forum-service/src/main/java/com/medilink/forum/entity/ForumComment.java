@@ -2,6 +2,8 @@ package com.medilink.forum.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -46,6 +48,38 @@ public class ForumComment {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // ---- modération IA (null pour les anciens commentaires : traités comme VISIBLE) ----
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_status", length = 12)
+    private CommentModerationStatus moderationStatus;
+
+    @Column(name = "toxicity_score")
+    private Integer toxicityScore;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "toxicity_level", length = 10)
+    private com.medilink.forum.moderation.ToxicityLevel toxicityLevel;
+
+    /** Catégories détectées, séparées par « | ». */
+    @Column(name = "toxicity_categories", length = 300)
+    private String toxicityCategories;
+
+    /** Termes offensants trouvés par le lexique, séparés par « | ». */
+    @Column(name = "flagged_terms", length = 300)
+    private String flaggedTerms;
+
+    @Column(name = "moderation_explanation", length = 1000)
+    private String moderationExplanation;
+
+    @Column(name = "moderation_engine", length = 40)
+    private String moderationEngine;
+
+    @Column(name = "moderated_by")
+    private Long moderatedBy;
+
+    @Column(name = "moderated_at")
+    private LocalDateTime moderatedAt;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
@@ -75,4 +109,29 @@ public class ForumComment {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public CommentModerationStatus getModerationStatus() {
+        return moderationStatus == null ? CommentModerationStatus.VISIBLE : moderationStatus;
+    }
+    public void setModerationStatus(CommentModerationStatus moderationStatus) { this.moderationStatus = moderationStatus; }
+    public Integer getToxicityScore() { return toxicityScore; }
+    public void setToxicityScore(Integer toxicityScore) { this.toxicityScore = toxicityScore; }
+    public com.medilink.forum.moderation.ToxicityLevel getToxicityLevel() { return toxicityLevel; }
+    public void setToxicityLevel(com.medilink.forum.moderation.ToxicityLevel toxicityLevel) { this.toxicityLevel = toxicityLevel; }
+    public String getToxicityCategories() { return toxicityCategories; }
+    public void setToxicityCategories(String toxicityCategories) { this.toxicityCategories = toxicityCategories; }
+    public String getFlaggedTerms() { return flaggedTerms; }
+    public void setFlaggedTerms(String flaggedTerms) { this.flaggedTerms = flaggedTerms; }
+    public String getModerationExplanation() { return moderationExplanation; }
+    public void setModerationExplanation(String moderationExplanation) { this.moderationExplanation = moderationExplanation; }
+    public String getModerationEngine() { return moderationEngine; }
+    public void setModerationEngine(String moderationEngine) { this.moderationEngine = moderationEngine; }
+    public Long getModeratedBy() { return moderatedBy; }
+    public void setModeratedBy(Long moderatedBy) { this.moderatedBy = moderatedBy; }
+    public LocalDateTime getModeratedAt() { return moderatedAt; }
+    public void setModeratedAt(LocalDateTime moderatedAt) { this.moderatedAt = moderatedAt; }
+
+    public boolean isPubliclyVisible() {
+        return getModerationStatus() != CommentModerationStatus.FLAGGED;
+    }
 }

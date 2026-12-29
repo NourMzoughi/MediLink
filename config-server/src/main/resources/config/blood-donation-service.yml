@@ -6,6 +6,10 @@ blood-donation:
       validation-enabled: false
       path: /api/medical-records/patient
 
+medilink:
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/medilink}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

@@ -43,7 +43,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Patient profile already exists for this user")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'PATIENT')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public PatientProfileResponse createPatient(
             @Valid @RequestBody PatientProfileRequest request) {
@@ -75,7 +75,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "200", description = "Patient profile found"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'PATIENT')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
     @GetMapping("/{id}")
     public PatientProfileResponse getPatientById(@PathVariable Long id) {
         return toResponse(patientProfileService.getPatientProfileById(id));
@@ -86,7 +86,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "200", description = "Patient profile found"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found for this user")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'PATIENT')")
+    @PreAuthorize("hasRole('ADMIN') or @userSecurity.isOwner(#userId, authentication)")
     @GetMapping("/user/{userId}")
     public PatientProfileResponse getPatientByUserId(@PathVariable Long userId) {
         return toResponse(patientProfileService.getPatientProfileByUserId(userId));
@@ -98,7 +98,7 @@ public class PatientProfileController {
             @ApiResponse(responseCode = "400", description = "Invalid patient profile data"),
             @ApiResponse(responseCode = "404", description = "Patient profile not found")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'PATIENT')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public PatientProfileResponse updatePatient(
             @PathVariable Long id,

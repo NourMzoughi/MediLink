@@ -19,4 +19,7 @@ public interface UserClient {
 
     @GetMapping("${forum.clients.user-service.path:/api/users}/{id}")
     UserSummary getUserById(@PathVariable("id") Long id);
+
+    @GetMapping("/api/users/me")
+    UserSummary currentProfile();
 }

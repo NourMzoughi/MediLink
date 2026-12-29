@@ -1,9 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { RoleContextService } from '../../services/role-context.service';
-import { DemoRole } from '../../models/medical.models';
 
 interface SidebarServiceItem {
   route: string;
@@ -17,7 +15,7 @@ interface SidebarServiceItem {
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule],
   template: `
     <aside class="sidebar">
       <!-- Brand Logo -->
@@ -47,7 +45,7 @@ interface SidebarServiceItem {
         <div class="section-label">MICROSERVICES</div>
 
         <a
-          *ngFor="let item of microservices"
+          *ngFor="let item of permittedMicroservices"
           [routerLink]="item.route"
           routerLinkActive="active"
           class="nav-item"
@@ -62,10 +60,10 @@ interface SidebarServiceItem {
           </div>
         </a>
 
-        <div class="section-label" style="margin-top: 16px;">BUS PARTAGÉ (ASYNC)</div>
+        <div *ngIf="roleCtx.auth.hasRole('ADMIN')" class="section-label" style="margin-top: 16px;">BUS PARTAGÉ (ASYNC)</div>
 
         <a
-          routerLink="/notifications"
+          *ngIf="roleCtx.auth.hasRole('ADMIN')" routerLink="/notifications"
           routerLinkActive="active"
           class="nav-item"
         >
@@ -77,21 +75,7 @@ interface SidebarServiceItem {
         </a>
       </nav>
 
-      <!-- Bottom User Card + Role Switcher (Demo) -->
       <div class="sidebar-footer">
-        <div class="role-switcher">
-          <label for="roleSelect">Vue rôle (démo) :</label>
-          <select
-            id="roleSelect"
-            [ngModel]="roleCtx.currentRole()"
-            (ngModelChange)="onRoleChange($event)"
-          >
-            <option value="ADMIN">Administrateur</option>
-            <option value="PATIENT">Patient (#101)</option>
-            <option value="DOCTOR">Médecin (#1)</option>
-          </select>
-        </div>
-
         <div class="user-card">
           <div class="avatar">{{ initials }}</div>
           <div class="user-meta">
@@ -100,8 +84,15 @@ interface SidebarServiceItem {
           </div>
         </div>
 
-        <button class="logout-btn" type="button" (click)="onRoleChange('ADMIN')">
-          ↪ Réinitialiser session
+        <details *ngIf="roleCtx.auth.claims() as claims" class="user-menu">
+          <summary>Mon compte</summary>
+          <div>{{claims.username}}</div>
+          <div>{{claims.email}}</div>
+          <div *ngIf="roleCtx.auth.profile() as profile">Profil #{{profile.id}}</div>
+        </details>
+
+        <button class="logout-btn" type="button" (click)="roleCtx.auth.logout()">
+          Déconnexion
         </button>
       </div>
     </aside>
@@ -259,28 +250,6 @@ interface SidebarServiceItem {
       margin-top: 8px;
     }
 
-    .role-switcher {
-      margin-bottom: 10px;
-      padding: 0 4px;
-    }
-    .role-switcher label {
-      display: block;
-      font-size: 0.7rem;
-      font-weight: 600;
-      color: #6b7280;
-      margin-bottom: 4px;
-    }
-    .role-switcher select {
-      width: 100%;
-      padding: 6px 10px;
-      font-size: 0.8rem;
-      border-radius: 8px;
-      border: 1px solid #dce3ee;
-      background: #f8fafc;
-      color: #111827;
-      font-weight: 600;
-    }
-
     .user-card {
       display: flex;
       align-items: center;
@@ -331,6 +300,14 @@ interface SidebarServiceItem {
       margin-top: 2px;
     }
 
+    .user-menu { margin: 4px 6px; font-size:.75rem; color:#374151; overflow-wrap:anywhere; }
+    .user-menu summary { cursor:pointer; font-weight:600; color:#3b66f5; }
+    .user-menu div { margin-top:4px; }
+    @media (max-width:820px) {
+      .sidebar { width:100%; min-width:0; height:auto; position:static; }
+      .nav-scroll { max-height:300px; }
+    }
+
     .logout-btn:hover {
       background: #fef2f2;
     }
@@ -375,6 +352,7 @@ export class SidebarComponent {
       icon: '💬',
       colorClass: 'c-purple'
     },
+    { route: '/billing', title: 'Facturation', subtitle: 'Billing Service', icon: '€', colorClass: 'c-blue' },
     {
       route: '/medical-documents',
       title: 'Dossiers Médicaux',
@@ -386,21 +364,18 @@ export class SidebarComponent {
 
   constructor(public roleCtx: RoleContextService) {}
 
+  get permittedMicroservices(): SidebarServiceItem[] {
+    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || item.route === '/blood-donation' || (item.route === '/billing' && this.roleCtx.auth.hasRole('PATIENT')) || this.roleCtx.auth.hasRole('ADMIN'));
+  }
+
   get initials(): string {
-    const role = this.roleCtx.currentRole();
-    if (role === 'DOCTOR') return 'DR';
-    if (role === 'PATIENT') return 'PT';
-    return 'DH';
+    return this.roleCtx.currentUserName().split(/\s+/).filter(Boolean)
+      .slice(0, 2).map(part => part[0].toUpperCase()).join('') || 'ML';
   }
 
   get roleLabel(): string {
+    const labels = { ADMIN: 'Administrateur', PATIENT: 'Patient', DOCTOR: 'Médecin', VOLUNTEER: 'Volontaire' };
     const role = this.roleCtx.currentRole();
-    if (role === 'DOCTOR') return 'Médecin (Espace Pro)';
-    if (role === 'PATIENT') return 'Patient';
-    return 'Administrateur';
-  }
-
-  onRoleChange(role: DemoRole): void {
-    this.roleCtx.setRole(role);
+    return role ? labels[role] : 'Profil à vérifier';
   }
 }

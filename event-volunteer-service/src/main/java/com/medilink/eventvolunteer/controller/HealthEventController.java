@@ -1,5 +1,7 @@
 package com.medilink.eventvolunteer.controller;
 
+import org.springframework.security.access.prepost.*;
+
 import com.medilink.eventvolunteer.dto.HealthEventRequest;
 import com.medilink.eventvolunteer.dto.HealthEventResponse;
 import com.medilink.eventvolunteer.entity.HealthEvent;
@@ -41,11 +43,13 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','DOCTOR','VOLUNTEER') and @identity.active()")
+    @PostFilter("@identity.visible(filterObject.status())")
     public List<HealthEventResponse> findAll() {
         return service.findAll()
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     // GET : Rechercher par ID
@@ -60,6 +64,8 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','PATIENT','DOCTOR','VOLUNTEER') and @identity.active()")
+    @PostAuthorize("@identity.visible(returnObject.status())")
     public HealthEventResponse findById(@Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
         return toResponse(service.findById(id));
     }
@@ -84,6 +90,7 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active() and @identity.ownsOrganizer(#request.organizerId())")
     public ResponseEntity<HealthEventResponse> create(
             @Valid @RequestBody HealthEventRequest request) {
 
@@ -108,6 +115,7 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active() and @identity.ownsOrganizer(#request.organizerId())")
     public HealthEventResponse update(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id,
             @Valid @RequestBody HealthEventRequest request) {
@@ -131,6 +139,7 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public HealthEventResponse changeStatus(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id,
             @Parameter(description = "Statut cible", example = "PUBLISHED") @RequestParam EventStatus status) {
@@ -152,6 +161,7 @@ public class HealthEventController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public ResponseEntity<Void> delete(@Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
         service.delete(id);

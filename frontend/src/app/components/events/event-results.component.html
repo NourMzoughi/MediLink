@@ -1,0 +1,17 @@
+<ng-container>
+    <div class="event-grid" *ngIf="view==='cards'">
+      <article *ngFor="let event of events" class="card event-card">
+        <div class="event-status"><span class="status-badge" [attr.data-status]="event.status">{{statusLabels[event.status]}}</span> <span>{{eventTypes[event.type]}}</span></div>
+        <h2>{{event.title}}</h2><p class="description">{{event.description}}</p>
+        <p class="page-subtitle">{{event.city}} · {{event.location}} · {{event.startDate | date:"dd/MM/yyyy 'à' HH:mm"}}</p>
+        <div class="capacity"><span>{{event.occupied||0}} / {{event.capacity}} places occupées</span><strong>{{event.availablePlaces||0}} disponibles</strong></div>
+        <progress [value]="event.occupied||0" [max]="event.capacity||1" aria-label="Remplissage de l'événement"></progress>
+        <ng-container *ngTemplateOutlet="actions;context:{$implicit:event}"></ng-container>
+      </article>
+    </div>
+    <div class="table-scroll" *ngIf="view==='table' && events.length">
+      <table><thead><tr><th><button (click)="sortBy('title')">Titre ↕</button></th><th>Type</th><th><button (click)="sortBy('city')">Ville ↕</button></th><th><button (click)="sortBy('startDate')">Date ↕</button></th><th><button (click)="sortBy('capacity')">Capacité ↕</button></th><th><button (click)="sortBy('status')">Statut ↕</button></th><th>Actions</th></tr></thead>
+      <tbody><tr *ngFor="let event of events"><td><strong>{{event.title}}</strong><p>{{event.location}}</p></td><td>{{eventTypes[event.type]}}</td><td>{{event.city}}</td><td>{{event.startDate|date:'dd/MM/yyyy HH:mm'}}</td><td>{{event.availablePlaces}} / {{event.capacity}} disponibles</td><td><span class="status-badge" [attr.data-status]="event.status">{{statusLabels[event.status]}}</span></td><td><ng-container *ngTemplateOutlet="actions;context:{$implicit:event}"></ng-container></td></tr></tbody></table>
+    </div>
+    <p class="empty-state" *ngIf="!loading && !error && !events.length">Aucun événement trouvé.</p>
+  </ng-container>

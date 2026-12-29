@@ -19,13 +19,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Scénario complet sur base H2 : catégorie -> post -> commentaire -> recherche -> signalements -> masquage. */
-@SpringBootTest
+@SpringBootTest(properties = {"spring.cloud.config.enabled=false", "spring.config.import="})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ForumApiIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper objectMapper;
+
+    @Test
+    void settingsShowLocalConfigurationWhenConfigServerIsDisabled() throws Exception {
+        mvc.perform(get("/api/forum/settings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configSource").value("local"))
+                .andExpect(jsonPath("$.autoHideThreshold").value(3))
+                .andExpect(jsonPath("$.eventsExchange").value("medilink.events"));
+    }
 
     @Test
     void fullForumScenario() throws Exception {

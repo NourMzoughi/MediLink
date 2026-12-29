@@ -26,19 +26,6 @@ const MODULES: Record<string, ModuleMeta> = {
       'Validation des rôles et accès lors de l’intégration avec l’équipe'
     ]
   },
-  'blood-donation': {
-    title: 'Don de Sang',
-    subtitle: 'Microservice Blood Donation Service · Campagnes & Donneurs',
-    serviceName: 'BLOOD-DONATION-SERVICE',
-    icon: '🩸',
-    colorClass: 'icon-rose',
-    communication: 'Asynchrone (RabbitMQ) + REST via API Gateway',
-    features: [
-      'Gestion des stocks de poches de sang par groupe sanguin',
-      'Publication d’alertes urgentes via RabbitMQ vers le service Notifications',
-      'Module prêt à être branché sur le microservice de votre coéquipier'
-    ]
-  },
   events: {
     title: 'Événements & Bénévolat',
     subtitle: 'Microservice Event & Volunteer Service · Actions solidaires',
@@ -131,7 +118,7 @@ const MODULES: Record<string, ModuleMeta> = {
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
           <h2 style="font-size:1.08rem; font-weight:800;">Intégration Équipe MediLink</h2>
-          <span class="badge badge-pending">En attente du backend de l'équipe</span>
+          <span class="badge badge-pending">En attente du backend de l’équipe</span>
         </div>
 
         <p style="font-size:0.9rem; color:#4b5563; margin-bottom:16px;">
@@ -148,11 +135,13 @@ const MODULES: Record<string, ModuleMeta> = {
 export class MicroservicePlaceholderComponent implements OnInit {
   meta: ModuleMeta | null = null;
 
+  moduleKey = '';
   constructor(private route: ActivatedRoute) {}
 
   ngOnInit(): void {
     this.route.data.subscribe((data) => {
       const key = data['moduleKey'] as string;
+      this.moduleKey = key;
       this.meta = MODULES[key] || MODULES['users'];
     });
   }

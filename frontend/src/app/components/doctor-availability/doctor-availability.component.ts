@@ -40,10 +40,8 @@ import { DoctorAvailability } from '../../models/medical.models';
             <div style="margin-bottom:14px;" *ngIf="isAdmin()">
               <label class="field-label">Médecin</label>
               <select class="input-control" [(ngModel)]="slot.doctorId" name="doctorId" (change)="loadSlots()">
-                <option [ngValue]="1">Dr. Specialist #1 (Généraliste)</option>
-                <option [ngValue]="2">Dr. Specialist #2 (Dermatologue)</option>
-                <option [ngValue]="3">Dr. Specialist #3 (Pédiatre)</option>
-                <option [ngValue]="4">Dr. Specialist #4 (Cardiologue)</option>
+                <option [ngValue]="0" disabled>Choisir un médecin</option>
+                <option *ngFor="let doctor of roleCtx.doctors()" [ngValue]="doctor.id">{{doctor.firstName}} {{doctor.lastName}}</option>
               </select>
             </div>
 
@@ -97,10 +95,8 @@ import { DoctorAvailability } from '../../models/medical.models';
             <div *ngIf="isPatient()" style="display:flex; align-items:center; gap:8px;">
               <label class="field-label" style="margin:0;">Spécialiste :</label>
               <select class="input-control" style="width:auto;" [(ngModel)]="slot.doctorId" name="patientDoctorPick" (change)="loadSlots()">
-                <option [ngValue]="1">Dr. Specialist #1 (Généraliste)</option>
-                <option [ngValue]="2">Dr. Specialist #2 (Dermatologue)</option>
-                <option [ngValue]="3">Dr. Specialist #3 (Pédiatre)</option>
-                <option [ngValue]="4">Dr. Specialist #4 (Cardiologue)</option>
+                <option [ngValue]="0" disabled>Choisir un médecin</option>
+                <option *ngFor="let doctor of roleCtx.doctors()" [ngValue]="doctor.id">{{doctor.firstName}} {{doctor.lastName}}</option>
               </select>
             </div>
           </div>
@@ -167,7 +163,7 @@ import { DoctorAvailability } from '../../models/medical.models';
 })
 export class DoctorAvailabilityComponent implements OnInit {
   slot: DoctorAvailability = {
-    doctorId: 1,
+    doctorId: 0,
     dayOfWeek: 'MONDAY',
     startTime: '08:30',
     endTime: '16:30',
@@ -193,6 +189,7 @@ export class DoctorAvailabilityComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.roleCtx.loadDoctors();
     if (this.isDoctor()) {
       this.slot.doctorId = this.roleCtx.currentUserId();
     }
@@ -212,6 +209,7 @@ export class DoctorAvailabilityComponent implements OnInit {
   }
 
   loadSlots(): void {
+    if (this.slot.doctorId <= 0) { this.availabilities = []; return; }
     this.loading = true;
     this.availabilityService.getByDoctorId(this.slot.doctorId).subscribe({
       next: (list) => {
@@ -228,6 +226,7 @@ export class DoctorAvailabilityComponent implements OnInit {
   saveSlot(): void {
     if (this.isPatient()) return;
     const doctorId = this.isDoctor() ? this.roleCtx.currentUserId() : this.slot.doctorId;
+    if (doctorId <= 0) { this.errorMessage = 'Sélectionnez un médecin valide.'; return; }
     const payload: DoctorAvailability = {
       ...this.slot,
       doctorId,

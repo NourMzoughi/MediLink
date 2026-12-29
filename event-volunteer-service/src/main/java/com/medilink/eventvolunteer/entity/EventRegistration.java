@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "event_registrations",
+        indexes = {@Index(name = "idx_event_registrations_status", columnList = "event_id,status"),
+                @Index(name = "idx_event_registrations_user", columnList = "user_id")},
         uniqueConstraints = @UniqueConstraint(
                 columnNames = {"event_id", "user_id"}
         )

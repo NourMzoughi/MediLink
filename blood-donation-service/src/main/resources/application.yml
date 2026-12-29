@@ -48,6 +48,9 @@ spring:
           medical-record-service:
             connect-timeout: 3000
             read-timeout: 3000
+          user-service:
+            connect-timeout: 3000
+            read-timeout: 3000
 
 # Eureka : mettre EUREKA_ENABLED=true quand le serveur Eureka du groupe tourne
 eureka:
@@ -63,13 +66,31 @@ eureka:
 # Paramètres métier et communication synchrone (S6)
 blood-donation:
   seed-data: ${SEED_DATA:true}
+  ai:
+    # Analyse IA des stocks : API compatible OpenAI, Gemini (Google, gratuit) par défaut, comme le forum.
+    # Clé en variable d'environnement uniquement (jamais dans ce fichier). Sans clé : analyse par règles.
+    base-url: ${BLOOD_AI_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+    api-key: ${BLOOD_AI_API_KEY:}
+    model: ${BLOOD_AI_MODEL:gemini-flash-latest}
   clients:
+    user-service:
+      # true = vérifier via OpenFeign que le donneur existe et est ACTIVE dans user-service
+      validation-enabled: ${USER_VALIDATION_ENABLED:true}
+      # vide = résolution via Eureka (lb://user-service) ; sinon URL directe
+      url: ${USER_SERVICE_URL:}
+      path: ${USER_SERVICE_PATH:/internal/directory}
     medical-record-service:
       # true = vérifier le groupe sanguin du donneur via OpenFeign sur medical-record-service
       validation-enabled: ${MEDICAL_RECORD_VALIDATION_ENABLED:false}
       # vide = résolution via Eureka (lb://medical-record-service) ; sinon URL directe
       url: ${MEDICAL_RECORD_SERVICE_URL:}
       path: ${MEDICAL_RECORD_SERVICE_PATH:/api/medical-records/patient}
+
+# Keycloak : realm medilink, audience medilink-api (identique à Gateway / Event)
+medilink:
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/medilink}
+    audience: ${KEYCLOAK_AUDIENCE:medilink-api}
 
 management:
   endpoints:

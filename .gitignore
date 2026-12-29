@@ -37,3 +37,11 @@
 
 # Windows
 Thumbs.db
+# Local frontend build and browser test artifacts
+**/.angular/
+**/dist/
+**/coverage/
+**/playwright-report/
+**/test-results/
+
+**/uploads/

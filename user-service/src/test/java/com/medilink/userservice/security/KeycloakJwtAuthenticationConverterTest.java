@@ -16,7 +16,7 @@ class KeycloakJwtAuthenticationConverterTest {
     private final KeycloakJwtAuthenticationConverter converter = new KeycloakJwtAuthenticationConverter();
 
     @Test
-    void extractsRealmAndResourceRolesWithRolePrefix() {
+    void onlyCommonRealmRolesCanGrantBusinessAccess() {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject("kc-sub-1")
@@ -32,6 +32,6 @@ class KeycloakJwtAuthenticationConverterTest {
         assertThat(auth.getName()).isEqualTo("doctor-demo");
         assertThat(auth.getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
-                .contains("ROLE_DOCTOR", "ROLE_VOLUNTEER", "ROLE_OFFLINE_ACCESS");
+                .containsExactly("ROLE_DOCTOR");
     }
 }

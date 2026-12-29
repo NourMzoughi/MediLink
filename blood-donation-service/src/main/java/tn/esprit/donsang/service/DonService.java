@@ -21,6 +21,7 @@ public class DonService {
     private final DonRepository donRepository;
     private final CampagneSanteService campagneService;
     private final MedicalRecordValidationService medicalRecordValidationService;
+    private final UserValidationService userValidationService;
 
     public List<Don> findAll() { return donRepository.findAll(); }
 
@@ -48,6 +49,8 @@ public class DonService {
         if (campagne.getStatut() == StatutCampagne.TERMINEE || campagne.getStatut() == StatutCampagne.ANNULEE) {
             throw new BusinessException("La campagne est " + campagne.getStatut());
         }
+        // Appel synchrone Feign vers user-service : le donneur doit exister et être actif
+        userValidationService.verifierDonneur(don.getDonneurId());
         if (!(Boolean) verifierEligibilite(don.getDonneurId()).get("eligible")) {
             throw new BusinessException("Le donneur n'est pas encore éligible (moins de "
                     + DELAI_MIN_JOURS + " jours depuis son dernier don)");

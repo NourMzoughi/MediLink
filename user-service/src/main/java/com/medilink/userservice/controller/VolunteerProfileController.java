@@ -42,7 +42,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "409", description = "Volunteer profile already exists for this user")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public VolunteerProfileResponse createVolunteer(
             @Valid @RequestBody VolunteerProfileRequest request) {
@@ -60,7 +60,7 @@ public class VolunteerProfileController {
 
     @Operation(summary = "Get all volunteer profiles")
     @ApiResponse(responseCode = "200", description = "List of all volunteer profiles")
-    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public List<VolunteerProfileResponse> getAllVolunteers() {
         return volunteerProfileService.getAllVolunteerProfiles()
@@ -72,7 +72,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "200", description = "Volunteer profile found"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{id}")
     public VolunteerProfileResponse getVolunteerById(@PathVariable Long id) {
         return toResponse(volunteerProfileService.getVolunteerProfileById(id));
@@ -83,7 +83,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "200", description = "Volunteer profile found"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found for this user")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
+    @PreAuthorize("hasRole('ADMIN') or @userSecurity.isOwner(#userId, authentication)")
     @GetMapping("/user/{userId}")
     public VolunteerProfileResponse getVolunteerByUserId(@PathVariable Long userId) {
         return toResponse(volunteerProfileService.getVolunteerProfileByUserId(userId));
@@ -95,7 +95,7 @@ public class VolunteerProfileController {
             @ApiResponse(responseCode = "400", description = "Invalid volunteer profile data"),
             @ApiResponse(responseCode = "404", description = "Volunteer profile not found")
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'VOLUNTEER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public VolunteerProfileResponse updateVolunteer(
             @PathVariable Long id,

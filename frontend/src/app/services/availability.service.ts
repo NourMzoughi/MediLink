@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -7,7 +8,7 @@ import { DoctorAvailability } from '../models/medical.models';
   providedIn: 'root'
 })
 export class AvailabilityService {
-  private apiUrl = 'http://localhost:9000/api/availabilities';
+  private apiUrl = environment.gateway + '/api/availabilities';
 
   constructor(private http: HttpClient) {}
 

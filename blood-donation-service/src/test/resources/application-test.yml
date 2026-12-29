@@ -21,6 +21,10 @@ eureka:
     enabled: false
 blood-donation:
   seed-data: false
+  ai:
+    api-key: ""
   clients:
+    user-service:
+      validation-enabled: false
     medical-record-service:
       validation-enabled: false

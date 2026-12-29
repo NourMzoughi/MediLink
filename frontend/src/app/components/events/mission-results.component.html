@@ -1,0 +1,13 @@
+<section class="card">
+    <h2>Missions</h2>
+    <p class="empty-state" *ngIf="!missions.length && !loading && !loadFailed">Aucune mission disponible.</p>
+    <div class="event-grid" *ngIf="view==='cards'">
+      <article *ngFor="let mission of missions" class="event-row mission-card">
+        <div><strong>{{mission.title}}</strong><p>{{mission.eventTitle}} · {{mission.startTime | date:"dd/MM/yyyy 'à' HH:mm"}}</p><p>{{mission.description}}</p>
+          <p>{{mission.availablePlaces}} / {{mission.requiredVolunteers}} places disponibles</p><progress [value]="mission.occupied||0" [max]="mission.requiredVolunteers||1" aria-label="Remplissage de la mission"></progress></div>
+        <ng-container *ngTemplateOutlet="actions;context:{$implicit:mission}"></ng-container>
+      </article>
+    </div>
+    <div class="table-scroll" *ngIf="view==='table' && missions.length"><table><thead><tr><th><button (click)="sortBy('title')">Titre ↕</button></th><th>Événement</th><th><button (click)="sortBy('startTime')">Date ↕</button></th><th><button (click)="sortBy('requiredVolunteers')">Places ↕</button></th><th>Actions</th></tr></thead>
+      <tbody><tr *ngFor="let mission of missions" class="event-row"><td>{{mission.title}}</td><td>{{mission.eventTitle}}</td><td>{{mission.startTime|date:'dd/MM/yyyy HH:mm'}}</td><td>{{mission.availablePlaces}} / {{mission.requiredVolunteers}}</td><td><ng-container *ngTemplateOutlet="actions;context:{$implicit:mission}"></ng-container></td></tr></tbody></table></div>
+  </section>

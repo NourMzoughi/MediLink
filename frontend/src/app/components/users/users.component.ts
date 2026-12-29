@@ -27,7 +27,7 @@ type ActiveTab = 'users' | 'patients' | 'doctors' | 'volunteers';
         <div>
           <h1 class="page-title">Utilisateurs & Profils</h1>
           <p class="page-subtitle">
-            Connecté à <code>user-service</code> via API Gateway (<code>:9000</code>) · Keycloak optionnel (<code>:8180</code>)
+            Connecté à <code>user-service</code> via API Gateway (<code>:9000</code>) · Keycloak (<code>:8180</code>)
           </p>
         </div>
         <div class="header-actions">
@@ -36,32 +36,7 @@ type ActiveTab = 'users' | 'patients' | 'doctors' | 'volunteers';
         </div>
       </div>
 
-      <!-- Keycloak JWT Bar -->
-      <div class="card" style="padding:14px 20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-          <div>
-            <strong>Authentification Keycloak (realm <code>medilink</code>)</strong>
-            <div style="font-size:0.8rem; color:#6b7280;" *ngIf="!userService.authToken()">
-              Connectez-vous avec un compte Keycloak si la sécurité JWT est activée.
-            </div>
-            <div style="font-size:0.8rem; color:#059669; font-weight:600;" *ngIf="userService.authToken()">
-              Jeton Bearer actif pour : {{ userService.authUsername() }}
-            </div>
-          </div>
-
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;" *ngIf="!userService.authToken()">
-            <input class="input-control" style="width:140px;" [(ngModel)]="kcUser" placeholder="Utilisateur" />
-            <input class="input-control" style="width:140px;" [(ngModel)]="kcPass" type="password" placeholder="Mot de passe" />
-            <button class="btn btn-purple btn-sm" type="button" (click)="loginKeycloak()">🔐 Connexion JWT</button>
-          </div>
-
-          <div style="display:flex; gap:8px; align-items:center;" *ngIf="userService.authToken()">
-            <button class="btn btn-outline btn-sm" type="button" (click)="loadCurrentUser()">👤 Mon profil (/me)</button>
-            <button class="btn btn-soft-rose btn-sm" type="button" (click)="logoutKeycloak()">Déconnexion</button>
-          </div>
-        </div>
-      </div>
-
+      <button class="btn btn-outline" (click)="loadCurrentUser()">Mon profil</button>
       <div *ngIf="feedback" class="alert" [ngClass]="feedbackType === 'error' ? 'alert-error' : 'alert-success'">
         {{ feedback }}
       </div>
@@ -290,7 +265,7 @@ type ActiveTab = 'users' | 'patients' | 'doctors' | 'volunteers';
           <form (ngSubmit)="saveUser()" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div style="grid-column:span 2;">
               <label class="field-label">Keycloak ID</label>
-              <input class="input-control" [(ngModel)]="userForm.keycloakId" name="keycloakId" required />
+              <input class="input-control" [readonly]="editingUserId !== null" [(ngModel)]="userForm.keycloakId" name="keycloakId" required />
             </div>
             <div>
               <label class="field-label">Prénom</label>
@@ -352,21 +327,19 @@ export class UsersComponent implements OnInit {
   emailSearch = '';
   specialtyFilter = '';
 
-  kcUser = 'admin-demo';
-  kcPass = 'admin-demo';
 
   showUserModal = false;
   editingUserId: number | null = null;
   userForm: UserProfileRequest = this.emptyUserForm();
 
   showPatientForm = false;
-  patientForm: PatientProfileRequest = { userId: 1, dateOfBirth: '1998-01-01', gender: 'M', emergencyContact: '' };
+  patientForm: PatientProfileRequest = { userId: Number.NaN, dateOfBirth: '', gender: 'M', emergencyContact: '' };
 
   showDoctorForm = false;
-  doctorForm: DoctorProfileRequest = { userId: 1, specialty: '', licenseNumber: '', workplace: '', consultationFee: 50 };
+  doctorForm: DoctorProfileRequest = { userId: Number.NaN, specialty: '', licenseNumber: '', workplace: '', consultationFee: 50 };
 
   showVolunteerForm = false;
-  volunteerForm: VolunteerProfileRequest = { userId: 1, skills: '', availability: '', experienceLevel: '' };
+  volunteerForm: VolunteerProfileRequest = { userId: Number.NaN, skills: '', availability: '', experienceLevel: '' };
 
   constructor(public userService: UserService) {}
 
@@ -382,31 +355,16 @@ export class UsersComponent implements OnInit {
     });
     this.userService.getPatients().subscribe({
       next: (list) => { this.patients = list; },
-      error: () => {}
+      error: err => this.showError(err)
     });
     this.userService.getDoctors().subscribe({
       next: (list) => { this.doctors = list; },
-      error: () => {}
+      error: err => this.showError(err)
     });
     this.userService.getVolunteers().subscribe({
       next: (list) => { this.volunteers = list; },
-      error: () => {}
+      error: err => this.showError(err)
     });
-  }
-
-  loginKeycloak(): void {
-    this.userService.loginWithKeycloak(this.kcUser, this.kcPass).subscribe({
-      next: () => {
-        this.showSuccess('Connecté à Keycloak (' + this.kcUser + ').');
-        this.reloadAll();
-      },
-      error: (err) => this.showError(err)
-    });
-  }
-
-  logoutKeycloak(): void {
-    this.userService.logoutKeycloak();
-    this.showSuccess('Jeton Keycloak effacé.');
   }
 
   loadCurrentUser(): void {
@@ -474,6 +432,7 @@ export class UsersComponent implements OnInit {
   }
 
   deleteUser(u: UserProfile): void {
+    if (!window.confirm('Confirmer la suppression de ce profil ?')) return;
     this.userService.deleteUser(u.id).subscribe({
       next: () => {
         this.showSuccess(`Utilisateur #${u.id} supprimé.`);
@@ -495,6 +454,7 @@ export class UsersComponent implements OnInit {
   }
 
   deletePatient(id: number): void {
+    if (!window.confirm('Confirmer la suppression de ce profil ?')) return;
     this.userService.deletePatient(id).subscribe({
       next: () => { this.showSuccess(`Profil patient #${id} supprimé.`); this.reloadAll(); },
       error: (err) => this.showError(err)
@@ -525,6 +485,7 @@ export class UsersComponent implements OnInit {
   }
 
   deleteDoctor(id: number): void {
+    if (!window.confirm('Confirmer la suppression de ce profil ?')) return;
     this.userService.deleteDoctor(id).subscribe({
       next: () => { this.showSuccess(`Profil médecin #${id} supprimé.`); this.reloadAll(); },
       error: (err) => this.showError(err)
@@ -543,6 +504,7 @@ export class UsersComponent implements OnInit {
   }
 
   deleteVolunteer(id: number): void {
+    if (!window.confirm('Confirmer la suppression de ce profil ?')) return;
     this.userService.deleteVolunteer(id).subscribe({
       next: () => { this.showSuccess(`Profil bénévole #${id} supprimé.`); this.reloadAll(); },
       error: (err) => this.showError(err)
@@ -551,7 +513,7 @@ export class UsersComponent implements OnInit {
 
   private emptyUserForm(): UserProfileRequest {
     return {
-      keycloakId: 'kc-' + Math.random().toString(36).slice(2, 10),
+      keycloakId: '',
       firstName: '',
       lastName: '',
       email: '',

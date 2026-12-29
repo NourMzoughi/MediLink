@@ -1,5 +1,7 @@
 package com.medilink.eventvolunteer.controller;
 
+import org.springframework.security.access.prepost.*;
+
 import com.medilink.eventvolunteer.dto.VolunteerMissionRequest;
 import com.medilink.eventvolunteer.dto.VolunteerMissionResponse;
 import com.medilink.eventvolunteer.entity.VolunteerMission;
@@ -41,11 +43,13 @@ public class VolunteerMissionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active()")
+    @PostFilter("@identity.missionVisible(filterObject.eventId())")
     public List<VolunteerMissionResponse> findAll() {
         return service.findAll()
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     // GET : Rechercher une mission
@@ -60,6 +64,8 @@ public class VolunteerMissionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','VOLUNTEER') and @identity.active()")
+    @PostAuthorize("@identity.missionVisible(returnObject.eventId())")
     public VolunteerMissionResponse findById(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
@@ -80,6 +86,7 @@ public class VolunteerMissionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public ResponseEntity<VolunteerMissionResponse> create(
             @Valid @RequestBody VolunteerMissionRequest request) {
 
@@ -107,6 +114,7 @@ public class VolunteerMissionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public VolunteerMissionResponse update(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id,
             @Valid @RequestBody VolunteerMissionRequest request) {
@@ -128,6 +136,7 @@ public class VolunteerMissionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     })
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN') and @identity.active()")
     public ResponseEntity<Void> delete(
             @Parameter(description = "Identifiant de la ressource", example = "42") @PathVariable Long id) {
 
