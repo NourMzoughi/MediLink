@@ -3,7 +3,6 @@ import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { AppointmentsHubComponent } from './components/appointments-hub/appointments-hub.component';
 import { DoctorAvailabilityComponent } from './components/doctor-availability/doctor-availability.component';
 import { MicroservicePlaceholderComponent } from './components/microservice-placeholder/microservice-placeholder.component';
-import { EventsComponent } from './components/events/events.component';
 import { authGuard } from './auth/auth.guard';
 import { SessionComponent } from './auth/session.component';
 export const routes: Routes = [
@@ -18,8 +17,8 @@ export const routes: Routes = [
   { path: 'medical-documents', canActivate: [authGuard], data: { roles: ['ADMIN'] },
     loadChildren: () => import('./medical/app.routes').then(m => m.routes) },
   { path: 'notifications', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'notifications' } },
-  { path: 'events/admin', component: EventsComponent, canActivate: [authGuard], data: { roles: ['ADMIN'] } },
-  { path: 'events', component: EventsComponent, canActivate: [authGuard] },
+  { path: 'events/admin', loadComponent: () => import('./components/events/events.component').then(m=>m.EventsComponent), canActivate: [authGuard], data: { roles: ['ADMIN'] } },
+  { path: 'events', loadComponent: () => import('./components/events/events.component').then(m=>m.EventsComponent), canActivate: [authGuard] },
   { path: 'forbidden', component: SessionComponent, data: { forbidden: true } },
   { path: 'signed-out', component: SessionComponent },
   { path: '**', redirectTo: 'dashboard' }

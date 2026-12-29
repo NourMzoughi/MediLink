@@ -3,12 +3,33 @@
     <div><h1 class="page-title">Événements &amp; bénévolat</h1><p class="page-subtitle">Actions solidaires et campagnes de santé</p></div>
     <div class="header-actions">
       <button class="btn btn-outline" (click)="load()" [disabled]="loading || busy">Actualiser</button>
-      <button *ngIf="admin" class="btn btn-primary" (click)="newEvent()" [disabled]="busy">Créer un événement</button>
+      <button *ngIf="admin && tab==='events'" class="btn btn-primary" (click)="newEvent()" [disabled]="busy">Créer un événement</button>
     </div>
   </div>
+  <app-event-kpis *ngIf="admin && tab!=='statistics'" [data]="globalStats?.kpis"></app-event-kpis>
+  <nav class="event-tabs" aria-label="Sections événements et bénévolat">
+    <button *ngFor="let item of tabs" type="button" [class.active]="tab===item" [attr.aria-current]="tab===item?'page':null" (click)="selectTab(item)">{{tabLabels[item]}}</button>
+  </nav>
+  <ng-container *ngIf="tab!=='statistics'">
+    <app-event-search [tab]="tab" [filters]="filters" [admin]="admin" (changed)="changeFilters($event)"></app-event-search>
+    <div class="results-toolbar">
+      <span><strong>{{page.totalElements}}</strong> résultat(s)</span>
+      <div class="header-actions">
+        <ng-container *ngIf="tab==='events'||tab==='missions'">
+          <button class="btn btn-outline" [class.active-view]="view==='cards'" [attr.aria-pressed]="view==='cards'" (click)="changeView('cards')">Cartes</button>
+          <button class="btn btn-outline" [class.active-view]="view==='table'" [attr.aria-pressed]="view==='table'" (click)="changeView('table')">Tableau</button>
+        </ng-container>
+        <ng-container *ngIf="exportAllowed">
+          <button class="btn btn-outline" (click)="download('pdf')">Export PDF</button>
+          <button class="btn btn-outline" (click)="download('xlsx')">Export Excel</button>
+        </ng-container>
+      </div>
+    </div>
+  </ng-container>
+  <app-event-statistics *ngIf="tab==='statistics' && admin" [data]="report" [filters]="statsFilters" (range)="setStatsRange($event)" (exported)="download($event)"></app-event-statistics>
   <p role="alert" class="event-error" *ngIf="error">{{ error }}</p>
   <p role="status" class="event-success" *ngIf="success">{{ success }}</p>
-  <p *ngIf="loading">Chargement des événements…</p>
+  <p class="loading-state" *ngIf="loading" role="status">Chargement…</p>
 
   <section class="card" *ngIf="eventForm as form">
     <h2>{{ eventEditId ? 'Modifier un événement' : 'Nouvel événement' }}</h2>
@@ -32,29 +53,28 @@
     <h2>Détails : {{event.title}}</h2>
     <p>{{event.description}}</p><p>{{ event.city }} · {{ event.location }} · {{event.startDate | date:"dd/MM/yyyy 'à' HH:mm"}} — {{event.endDate | date:"dd/MM/yyyy 'à' HH:mm"}}</p>
     <p>Capacité {{event.capacity}} · Statut {{statusLabels[event.status]}}</p>
+    <button *ngIf="admin" class="btn btn-outline" (click)="download('pdf',event.id)">Fiche PDF</button>
+    <button *ngIf="admin" class="btn btn-outline" (click)="download('xlsx',event.id)">Fiche Excel</button>
     <button class="btn btn-outline" (click)="details=undefined">Fermer les détails</button>
   </section>
 
-  <div class="event-grid">
-    <article *ngFor="let event of events" class="card event-card">
-      <div class="event-status"><span class="status-badge" [attr.data-status]="event.status">{{statusLabels[event.status]}}</span> · {{eventTypes[event.type]}}</div>
-      <h2>{{event.title}}</h2>
-      <p>{{event.description}}</p>
-      <p class="page-subtitle">{{event.city}} · {{event.location}} · {{event.startDate | date:"dd/MM/yyyy 'à' HH:mm"}}</p>
-      <div class="header-actions">
-        <button class="btn btn-outline" (click)="showDetails(event.id)">Détails</button>
-        <button *ngIf="canRegister && event.status==='PUBLISHED'" class="btn btn-primary" [disabled]="registrationBlocked(event.id)" (click)="register(event)">{{registrationLabel(registrationStatus(event.id))}}</button>
-        <ng-container *ngIf="admin">
-          <button class="btn btn-outline" (click)="newEvent(event)" [disabled]="busy">Modifier</button>
-          <button *ngIf="event.status==='DRAFT'" class="btn btn-primary" [disabled]="busy" (click)="publish(event)">Publier</button>
+  <ng-template #eventActions let-event>
+    <div class="header-actions">
+      <button class="btn btn-outline" (click)="showDetails(event.id)">Détails</button>
+      <button *ngIf="canRegister && event.status==='PUBLISHED'" class="btn btn-primary" [disabled]="registrationBlocked(event.id)" (click)="register(event)">{{eventRegistrationLabel(event)}}</button>
+      <ng-container *ngIf="admin">
+        <button class="btn btn-outline" (click)="newEvent(event)" [disabled]="busy || loading">Modifier</button>
+        <button *ngIf="event.status==='DRAFT'" class="btn btn-primary" [disabled]="busy || loading" (click)="publish(event)">Publier</button>
+        <details class="secondary-actions"><summary>Actions</summary><div>
           <button *ngIf="event.status==='DRAFT' || event.status==='PUBLISHED'" class="btn btn-outline" [disabled]="busy" (click)="cancelEvent(event)">Annuler</button>
           <button class="btn btn-outline" [disabled]="busy" (click)="newMission(event)">Créer une mission</button>
           <button class="btn btn-outline" [disabled]="busy" (click)="deleteEvent(event)">Supprimer</button>
-        </ng-container>
-      </div>
-    </article>
-  </div>
-  <p *ngIf="!loading && !error && !events.length">Aucun événement disponible.</p>
+        </div></details>
+      </ng-container>
+    </div>
+  </ng-template>
+  <app-event-results *ngIf="tab==='events'" [events]="events" [view]="view" [loading]="loading" [error]="error"
+    [actions]="eventActions" (sort)="sortBy($event)"></app-event-results>
 
   <section class="card" *ngIf="missionForm as form">
     <h2>{{missionEditId ? 'Modifier une mission' : 'Nouvelle mission'}} — {{eventTitle(form.eventId)}}</h2>
@@ -68,36 +88,28 @@
         <button type="button" class="btn btn-outline" (click)="missionForm=undefined">Fermer</button></div>
     </form>
   </section>
-  <section *ngIf="admin || canApply" class="card">
-    <h2>Missions</h2>
-    <p *ngIf="!missions.length && !loading && !loadFailed">Aucune mission disponible.</p>
-    <div *ngFor="let mission of missions" class="event-row">
-      <div><strong>{{mission.title}}</strong><p>{{eventTitle(mission.eventId)}} · {{mission.requiredVolunteers}} places · {{mission.startTime | date:"dd/MM/yyyy 'à' HH:mm"}}</p></div>
-      <div class="header-actions">
-        <button *ngIf="canApply" class="btn btn-primary" [disabled]="applicationBlocked(mission.id)" (click)="apply(mission)">{{applicationLabel(applicationStatus(mission.id))}}</button>
-        <ng-container *ngIf="admin"><button *ngIf="eventById(mission.eventId) as event" class="btn btn-outline" (click)="newMission(event, mission)">Modifier la mission</button>
-          <button class="btn btn-outline" [disabled]="busy" (click)="deleteMission(mission)">Supprimer la mission</button></ng-container>
-      </div>
+  <ng-template #missionActions let-mission>
+    <div class="header-actions">
+      <button *ngIf="canApply" class="btn btn-primary" [disabled]="applicationBlocked(mission.id)" (click)="apply(mission)">{{missionApplicationLabel(mission)}}</button>
+      <ng-container *ngIf="admin"><button class="btn btn-outline" [disabled]="busy" (click)="editMission(mission)">Modifier la mission</button>
+        <button class="btn btn-outline" [disabled]="busy" (click)="deleteMission(mission)">Supprimer la mission</button></ng-container>
     </div>
-  </section>
-  <section *ngIf="admin || canRegister" class="card">
-    <h2>{{admin ? 'Toutes les inscriptions' : 'Mes inscriptions'}}</h2>
-    <p *ngIf="!registrations.length && !loading && !loadFailed">Aucune inscription.</p>
-    <div class="event-row" *ngFor="let reg of registrations">
-      <div><strong>{{eventTitle(reg.eventId)}}</strong><p><span class="status-badge" [attr.data-status]="reg.status">{{statusLabels[reg.status]}}</span> <span *ngIf="admin">· Profil #{{reg.userId}}</span></p></div>
-      <div class="header-actions"><button *ngIf="admin && reg.status==='PENDING'" class="btn btn-primary" [disabled]="busy" (click)="registrationAction(reg,'confirm')">Confirmer</button>
-        <button *ngIf="reg.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="registrationAction(reg,'cancel')">Annuler l'inscription</button></div>
-    </div>
-  </section>
-  <section *ngIf="admin || canApply" class="card">
-    <h2>{{admin ? 'Toutes les candidatures' : 'Mes candidatures'}}</h2>
-    <p *ngIf="!applications.length && !loading && !loadFailed">Aucune candidature.</p>
-    <div class="event-row" *ngFor="let app of applications">
-      <div><strong>{{missionTitle(app.missionId)}}</strong><p><span class="status-badge" [attr.data-status]="app.status">{{statusLabels[app.status]}}</span> <span *ngIf="admin">· Profil #{{app.userId}}</span></p></div>
-      <div class="header-actions"><ng-container *ngIf="admin && app.status==='PENDING'">
-        <button class="btn btn-primary" [disabled]="busy" (click)="applicationAction(app,'accept')">Accepter</button>
-        <button class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'reject')">Refuser</button></ng-container>
-        <button *ngIf="app.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'cancel')">Annuler la candidature</button></div>
-    </div>
-  </section>
+  </ng-template>
+  <app-mission-results *ngIf="tab==='missions' && (admin || canApply)" [missions]="missions" [view]="view"
+    [loading]="loading" [loadFailed]="loadFailed" [actions]="missionActions" (sort)="sortBy($event)"></app-mission-results>
+  <ng-template #registrationActions let-reg>
+    <div class="header-actions"><button *ngIf="admin && reg.status==='PENDING'" class="btn btn-primary" [disabled]="busy" (click)="registrationAction(reg,'confirm')">Confirmer</button>
+      <button *ngIf="reg.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="registrationAction(reg,'cancel')">Annuler l'inscription</button></div>
+  </ng-template>
+  <ng-template #applicationActions let-app>
+    <div class="header-actions"><ng-container *ngIf="admin && app.status==='PENDING'">
+      <button class="btn btn-primary" [disabled]="busy" (click)="applicationAction(app,'accept')">Accepter</button>
+      <button class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'reject')">Refuser</button></ng-container>
+      <button *ngIf="app.status!=='CANCELLED'" class="btn btn-outline" [disabled]="busy" (click)="applicationAction(app,'cancel')">Annuler la candidature</button></div>
+  </ng-template>
+  <app-participation-table *ngIf="tab==='registrations' && (admin || canRegister)" kind="registrations" [entries]="registrations"
+    [admin]="admin" [loading]="loading" [loadFailed]="loadFailed" [actions]="registrationActions" (sort)="sortBy($event)"></app-participation-table>
+  <app-participation-table *ngIf="tab==='applications' && (admin || canApply)" kind="applications" [entries]="applications"
+    [admin]="admin" [loading]="loading" [loadFailed]="loadFailed" [actions]="applicationActions" (sort)="sortBy($event)"></app-participation-table>
+  <app-event-pagination *ngIf="tab!=='statistics'" [page]="page" (go)="changePage($event)" (size)="changeSize($event)"></app-event-pagination>
 </div>

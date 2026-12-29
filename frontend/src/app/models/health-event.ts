@@ -10,4 +10,7 @@ export interface HealthEvent {
   capacity: number;
   status: string;
   organizerId: number;
+  occupied?: number;
+  availablePlaces?: number;
+  ownStatus?: string;
 }
