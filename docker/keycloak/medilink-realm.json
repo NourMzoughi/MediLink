@@ -1,0 +1,128 @@
+{
+  "realm": "medilink",
+  "enabled": true,
+  "displayName": "MediLink",
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrateur de la plateforme MediLink"
+      },
+      {
+        "name": "DOCTOR",
+        "description": "Médecin sur la plateforme MediLink"
+      },
+      {
+        "name": "PATIENT",
+        "description": "Patient sur la plateforme MediLink"
+      },
+      {
+        "name": "VOLUNTEER",
+        "description": "Bénévole sur la plateforme MediLink"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "medilink-client",
+      "name": "MediLink Client",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8081/*",
+        "http://127.0.0.1:8081/*",
+        "http://localhost:9000/*",
+        "http://127.0.0.1:9000/*",
+        "http://localhost:4200/*",
+        "http://127.0.0.1:4200/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin-demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "MediLink",
+      "email": "admin-demo@medilink.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "doctor-demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Doctor",
+      "lastName": "MediLink",
+      "email": "doctor-demo@medilink.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "doctor-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DOCTOR"
+      ]
+    },
+    {
+      "username": "patient-demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Patient",
+      "lastName": "MediLink",
+      "email": "patient-demo@medilink.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "patient-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
+    },
+    {
+      "username": "volunteer-demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Volunteer",
+      "lastName": "MediLink",
+      "email": "volunteer-demo@medilink.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "volunteer-demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "VOLUNTEER"
+      ]
+    }
+  ]
+}

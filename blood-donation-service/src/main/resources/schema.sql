@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS blood_event_inbox (
+    message_id UUID PRIMARY KEY,
+    source_event_id BIGINT NOT NULL,
+    received_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);

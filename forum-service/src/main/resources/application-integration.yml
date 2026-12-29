@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    password: ${DB_PASSWORD}
+  config:
+    import: "configserver:${CONFIG_SERVER_URL:http://127.0.0.1:8888}"
+
+server:
+  address: ${SERVER_BIND_ADDRESS:127.0.0.1}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    register-with-eureka: ${EUREKA_ENABLED:true}
+    fetch-registry: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8761/eureka/}
+    registry-fetch-interval-seconds: ${EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS:5}
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:127.0.0.1}
+    ip-address: ${EUREKA_INSTANCE_IP_ADDRESS:127.0.0.1}
+    prefer-ip-address: true
+
+forum:
+  clients:
+    user-service:
+      validation-enabled: ${USER_VALIDATION_ENABLED:true}
+  events:
+    enabled: ${FORUM_EVENTS_ENABLED:true}
+  integration:
+    health-events:
+      enabled: ${FORUM_HEALTH_EVENTS_ENABLED:true}

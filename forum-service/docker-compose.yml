@@ -1,0 +1,57 @@
+# Lancement : docker compose up -d --build   (depuis le dossier forum-service)
+# - PostgreSQL : localhost:5433 (base forum_db)
+# - RabbitMQ   : localhost:5672, interface http://localhost:15672 (guest / guest)
+# - forum-service : http://localhost:8084/swagger-ui.html
+services:
+  forum-db:
+    image: postgres:16-alpine
+    container_name: medilink-forum-db
+    environment:
+      POSTGRES_DB: forum_db
+      POSTGRES_USER: medilink
+      POSTGRES_PASSWORD: medilink
+    ports:
+      - "5433:5432"
+    volumes:
+      - forum-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medilink -d forum_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: medilink-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  forum-service:
+    build: .
+    container_name: medilink-forum-service
+    depends_on:
+      forum-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://forum-db:5432/forum_db
+      DB_USERNAME: medilink
+      DB_PASSWORD: medilink
+      RABBITMQ_HOST: rabbitmq
+      FORUM_EVENTS_ENABLED: "true"
+      # Passer à true quand eureka-server et user-service tournent
+      EUREKA_ENABLED: "false"
+      EUREKA_URL: http://host.docker.internal:8761/eureka/
+      USER_VALIDATION_ENABLED: "false"
+    ports:
+      - "8084:8084"
+
+volumes:
+  forum-pgdata:

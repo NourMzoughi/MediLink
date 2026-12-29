@@ -56,7 +56,7 @@ interface SidebarServiceItem {
           <div class="nav-text">
             <div class="nav-title" [ngClass]="item.colorClass + '-text'">
               {{ item.title }}
-              <span *ngIf="item.live" class="live-dot" title="Connecté au backend :8090"></span>
+              <span *ngIf="item.live" class="live-dot" title="Connecté au backend :9000"></span>
             </div>
             <div class="nav-sub">{{ item.subtitle }}</div>
           </div>
@@ -343,7 +343,8 @@ export class SidebarComponent {
       title: 'Utilisateurs',
       subtitle: 'User Service · Profils',
       icon: '👤',
-      colorClass: 'c-blue'
+      colorClass: 'c-blue',
+      live: true
     },
     {
       route: '/appointments',

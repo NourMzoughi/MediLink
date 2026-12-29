@@ -7,7 +7,7 @@ import { Appointment, CreateAppointmentPayload, AppointmentStatus } from '../mod
   providedIn: 'root'
 })
 export class AppointmentService {
-  private apiUrl = 'http://localhost:8090/api/appointments';
+  private apiUrl = 'http://localhost:9000/api/appointments';
 
   constructor(private http: HttpClient) {}
 

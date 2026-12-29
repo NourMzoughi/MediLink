@@ -62,14 +62,14 @@ import { Appointment } from '../../models/medical.models';
           <div class="action-banner icon-blue">📅</div>
           <h3>Rendez-vous & Consultations</h3>
           <p>Réserver un RDV avec questionnaire pré-consultation, confirmer et rédiger le bilan médical.</p>
-          <span class="badge badge-completed">Connecté :8090</span>
+          <span class="badge badge-completed">Connecté :9000</span>
         </a>
 
         <a routerLink="/availabilities" class="action-card border-mint">
           <div class="action-banner icon-mint">🩺</div>
           <h3>Disponibilités Médecins</h3>
           <p>Configurer et consulter les créneaux horaires disponibles par spécialiste.</p>
-          <span class="badge badge-completed">Connecté :8090</span>
+          <span class="badge badge-completed">Connecté :9000</span>
         </a>
 
         <a routerLink="/notifications" class="action-card border-purple">

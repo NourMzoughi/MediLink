@@ -44,7 +44,7 @@ export const initRabbitMQ = async (): Promise<boolean> => {
 
     return true;
   } catch (error: any) {
-    console.warn(`[RabbitMQ] Warning: Unable to connect to RabbitMQ at ${RABBITMQ_URL}: ${error.message}`);
+    console.warn(`[RabbitMQ] Warning: Unable to connect to RabbitMQ on configured broker (${error.code || error.name})`);
     console.warn('[RabbitMQ] The microservice will run, but asynchronous event publishing will be queued or logged.');
     channel = null;
     connection = null;

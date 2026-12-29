@@ -7,7 +7,7 @@ import { Consultation } from '../models/medical.models';
   providedIn: 'root'
 })
 export class ConsultationService {
-  private apiUrl = 'http://localhost:8090/api/consultations';
+  private apiUrl = 'http://localhost:9000/api/consultations';
 
   constructor(private http: HttpClient) {}
 

@@ -1,0 +1,11 @@
+logging:
+  level:
+    com.medilink.forum.client.UserClient: DEBUG
+
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          user-service:
+            loggerLevel: FULL
