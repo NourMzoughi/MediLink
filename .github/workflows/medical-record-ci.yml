@@ -1,0 +1,35 @@
+name: medical-record-service CI/CD
+
+on: [push, pull_request]
+
+jobs:
+  build-test-docker:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: medical-record-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build and Test
+        run: mvn clean verify
+
+      - name: Build Docker Image
+        run: docker build -t medical-record-service .
+
+      - name: Save Docker Image
+        run: docker save medical-record-service -o image.tar
+
+      - name: Publish Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: medical-record-image
+          path: medical-record-service/image.tar
