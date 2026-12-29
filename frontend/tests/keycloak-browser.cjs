@@ -43,6 +43,7 @@ async function run() {
     return Promise.all([pending, action()]).then(([result]) => result);
   };
   const click = name => page.getByRole('button', {name, exact: true}).click();
+  const tab = name => page.getByRole('navigation',{name:'Sections événements et bénévolat'}).getByRole('button',{name,exact:true}).click();
   const visible = locator => locator.waitFor({state:'visible',timeout:25000});
   const eventCard = title => page.locator('article.event-card').filter({hasText:title});
   const jwtClaims = () => JSON.parse(Buffer.from(currentToken.split('.')[1], 'base64url').toString('utf8'));
@@ -66,6 +67,36 @@ async function run() {
     await visible(page.locator('.user-menu').getByText(role.toLowerCase()+'@example.invalid',{exact:true}));
     await page.getByText('Mon compte',{exact:true}).click();
     assert.equal(await page.getByText('BUS PARTAGÉ (ASYNC)',{exact:true}).count(), role === 'ADMIN' ? 1 : 0);
+    if(process.argv.includes('--event-advanced')){
+      const headers={Authorization:'Bearer '+currentToken};
+      for(const base of [gateway,'http://localhost:8087']){
+        const list=await fetch(base+'/api/events/search?size=5',{headers});
+        assert.equal(list.status,200);
+        const rows=(await list.json()).content;
+        if(role!=='ADMIN')assert.ok(rows.every(row=>row.status==='PUBLISHED'));
+        const stats=await fetch(base+'/api/events/statistics',{headers});
+        assert.equal(stats.status,role==='ADMIN'?200:403);
+        const missions=await fetch(base+'/api/missions/search?size=5',{headers});
+        assert.equal(missions.status,['ADMIN','VOLUNTEER'].includes(role)?200:403);
+        const registrations=await fetch(base+'/api/registrations/search?size=5',{headers});
+        assert.equal(registrations.status,role==='DOCTOR'?403:200);
+        if(['PATIENT','VOLUNTEER'].includes(role)){
+          const own=await fetch(base+'/api/registrations/search?userId=99999999',{headers});
+          assert.equal((await own.json()).totalElements,0);
+          const exports=await fetch(base+'/api/registrations/export?format=xlsx',{headers});
+          assert.equal(exports.status,200);
+          const bytes=Buffer.from(await exports.arrayBuffer());assert.equal(bytes.subarray(0,2).toString(),'PK');
+        }
+        const apps=await fetch(base+'/api/applications/search?size=5',{headers});
+        assert.equal(apps.status,['ADMIN','VOLUNTEER'].includes(role)?200:403);
+        if(role!=='ADMIN'){
+          const drafts=await fetch(base+'/api/events/search?status=DRAFT',{headers});
+          assert.equal((await drafts.json()).totalElements,0);
+          assert.equal((await fetch(base+'/api/events/export',{headers})).status,403);
+        }
+        assert.equal((await fetch(base+'/api/events/search')).status,401);
+      }
+    }
     console.log('PASS', stage);
   }
   async function logout() {
@@ -80,7 +111,7 @@ async function run() {
     await login('ADMIN');
     stage = 'Forum configuration and stack isolation';
     if (process.argv.includes('--parallel')) {
-      const check = await response('GET','/api/events',()=>click('Actualiser'));
+      const check = await response('GET','/api/events/search',()=>click('Actualiser'));
       assert.equal((await check.serverAddr()).port,19000);
     }
     const settings = await page.evaluate(async ({gateway, token}) => {
@@ -93,10 +124,74 @@ async function run() {
     await page.setViewportSize({width:390,height:844});
     const sidebarWidth = (await page.locator('.sidebar').boundingBox()).width;
     assert.ok(sidebarWidth<=390);
+    if(process.argv.includes('--event-advanced'))assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.setViewportSize({width:768,height:1024});
     assert.ok((await page.locator('.sidebar').boundingBox()).width<=768);
+    if(process.argv.includes('--event-advanced'))assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.setViewportSize({width:1280,height:720});
     console.log('PASS',stage);
+    if(process.argv.includes('--event-advanced')){
+      stage='ADMIN advanced search filters pagination exports';
+      stage='ADMIN advanced keyword';
+      await page.getByRole('textbox',{name:'Rechercher',exact:true}).fill('Atelier fictif');
+      await click('Rechercher');
+      await visible(page.getByText('8 résultat(s)',{exact:false}).first());
+      stage='ADMIN advanced page size';
+      await page.getByLabel('Taille de page').selectOption('5');
+      await page.waitForURL(/size=5/);
+      await visible(page.getByText('Page 1 / 2',{exact:false}));
+      stage='ADMIN advanced next page';
+      await click('Suivante');
+      await visible(page.getByText('Page 2 / 2',{exact:false}));
+      stage='ADMIN advanced reload page';
+      await page.reload();
+      await visible(page.getByText('Page 2 / 2',{exact:false}));
+      stage='ADMIN advanced sorting';
+      await page.getByLabel('Trier par').selectOption('title,asc');
+      await click('Rechercher');
+      await visible(page.getByText('Page 1 / 2',{exact:false}));
+      stage='ADMIN advanced table view';
+      await click('Tableau');
+      await visible(page.getByRole('table'));
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.setViewportSize({width:1280,height:720});
+      stage='ADMIN advanced status filter';
+      await page.getByLabel('Filtrer par statut').selectOption('DRAFT');
+      await click('Rechercher');
+      await visible(page.getByText('1 résultat(s)',{exact:false}).first());
+      stage='ADMIN advanced combined filters';
+      await page.getByLabel('Filtrer par statut').selectOption('PUBLISHED');
+      await page.getByLabel('Filtrer par type').selectOption('AWARENESS');
+      await click('Filtres avancés');
+      await page.getByLabel('Ville',{exact:true}).fill('Tunis');
+      await click('Rechercher');
+      await visible(page.getByText('Atelier fictif 01',{exact:true}));
+      await visible(page.getByText('1 résultat(s)',{exact:false}).first());
+      stage='ADMIN advanced reset cards';
+      await click('Réinitialiser');
+      await click('Cartes');
+      await visible(page.locator('article.event-card').first());
+      if(process.env.EVENT_815A_SCREENSHOTS) await page.screenshot({path:process.env.EVENT_815A_SCREENSHOTS+'/event-dashboard.png',fullPage:true});
+      stage='ADMIN advanced PDF';
+      const pdf=page.waitForEvent('download');await click('Export PDF');assert.ok((await pdf).suggestedFilename().endsWith('.pdf'));
+      stage='ADMIN advanced XLSX';
+      const excel=page.waitForEvent('download');await click('Export Excel');assert.ok((await excel).suggestedFilename().endsWith('.xlsx'));
+      stage='ADMIN advanced charts';
+      await tab('Statistiques');
+      await visible(page.getByRole('heading',{name:/Analyse de l/}));
+      await visible(page.locator('app-event-chart').first());
+      assert.equal(await page.locator('app-event-chart').count(),8);
+      if(process.env.EVENT_815A_SCREENSHOTS) await page.screenshot({path:process.env.EVENT_815A_SCREENSHOTS+'/event-statistics.png',fullPage:true});
+      stage='ADMIN advanced statistics range';
+      await page.getByLabel('Période statistique',{exact:true}).selectOption('30');
+      await page.waitForURL(/startDate=/);
+      await tab('Événements');
+      await click('Réinitialiser');
+      await page.getByLabel('Taille de page').selectOption('10');
+      await visible(page.locator('article.event-card').first());
+      console.log('PASS',stage);
+    }
     stage = 'ADMIN create and edit';
     const title = 'Collecte navigateur ' + Date.now();
     await click('Créer un événement');
@@ -124,6 +219,7 @@ async function run() {
     result = await response('PATCH','/api/events/'+event.id+'/status',()=>eventCard(title).getByRole('button',{name:'Publier'}).click());
     assert.equal(result.status(),200);
     await visible(eventCard(title).getByText('Publié', {exact:true}));
+    await eventCard(title).locator('summary').click();
     await eventCard(title).getByRole('button',{name:'Créer une mission'}).click();
     const missionTitle = 'Mission navigateur '+event.id;
     await page.getByLabel('Titre de mission').fill(missionTitle);
@@ -289,12 +385,14 @@ async function run() {
     await page.reload();
     await eventCard(title).getByRole('button',{name:'Inscription en attente'}).waitFor();
     assert.ok(await eventCard(title).getByRole('button',{name:'Inscription en attente'}).isDisabled());
+    await tab('Inscriptions');
     await visible(page.getByRole('heading',{name:'Mes inscriptions'}));
     await visible(page.locator('section.card').filter({has:page.getByRole('heading',{name:'Mes inscriptions'})}).getByText(title,{exact:true}));
     const ownReg = page.locator('.event-row').filter({hasText:title});
     page.once('dialog', dialog => dialog.accept());
     result = await response('PATCH','/api/registrations/'+reg.id+'/cancel',()=>ownReg.getByRole('button',{name:"Annuler l'inscription"}).click());
     assert.equal(result.status(),200);
+    await tab('Événements');
     await eventCard(title).getByRole('button',{name:"S'inscrire"}).waitFor();
     result = await response('POST','/api/registrations',()=>eventCard(title).getByRole('button',{name:"S'inscrire"}).click());
     assert.equal(result.status(),201);
@@ -308,6 +406,7 @@ async function run() {
 
     await login('VOLUNTEER');
     stage = 'VOLUNTEER application and foreign data';
+    await tab('Missions');
     const missionRow = page.locator('.event-row').filter({hasText:missionTitle});
     await visible(missionRow);
     result = await response('POST','/api/applications',()=>missionRow.getByRole('button',{name:'Postuler'}).click());
@@ -318,7 +417,6 @@ async function run() {
       (await fetch(gateway+'/api/applications',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({missionId,userId})})).status,
       {gateway,token:currentToken,missionId:mission.id,userId:application.userId});
     assert.equal(duplicateApplication,409);
-    await visible(page.getByRole('heading',{name:'Mes candidatures'}));
     stage = 'VOLUNTEER pending and reload';
     const pending = missionRow.filter({has:page.getByRole('button',{name:'Candidature envoyée'})});
     await pending.waitFor();
@@ -327,10 +425,13 @@ async function run() {
     await pending.waitFor();
     assert.ok(await pending.getByRole('button',{name:'Candidature envoyée'}).isDisabled());
     stage = 'VOLUNTEER cancel and reapply';
+    await tab('Candidatures');
+    await visible(page.getByRole('heading',{name:'Mes candidatures'}));
     const ownApplication = page.locator('.event-row').filter({hasText:missionTitle}).filter({has:page.getByRole('button',{name:'Annuler la candidature'})});
     page.once('dialog', dialog => dialog.accept());
     result = await response('PATCH','/api/applications/'+appId+'/cancel',()=>ownApplication.getByRole('button',{name:'Annuler la candidature'}).click());
     assert.equal(result.status(),200);
+    await tab('Missions');
     result = await response('POST','/api/applications',()=>missionRow.getByRole('button',{name:'Postuler'}).click());
     assert.equal(result.status(),201);
     assert.equal((await result.json()).id,appId);
@@ -355,8 +456,10 @@ async function run() {
     await visible(eventCard(title));
     console.log('PASS',stage);
     stage = 'ADMIN confirm and accept';
+    await tab('Inscriptions');
     result = await response('PATCH','/api/registrations/'+reg.id+'/confirm',()=>page.locator('.event-row').filter({hasText:title}).getByRole('button',{name:'Confirmer'}).click());
     assert.equal(result.status(),200);
+    await tab('Candidatures');
     result = await response('PATCH','/api/applications/'+appId+'/accept',()=>page.locator('.event-row').filter({hasText:missionTitle}).getByRole('button',{name:'Accepter'}).click());
     assert.equal(result.status(),200);
     await logout();
@@ -364,21 +467,28 @@ async function run() {
     assert.ok(await eventCard(title).getByRole('button',{name:'Déjà inscrit'}).isDisabled());
     await logout();
     await login('VOLUNTEER');
+    await tab('Missions');
+    await visible(missionRow);
     assert.ok(await missionRow.getByRole('button',{name:'Candidature acceptée'}).isDisabled());
     stage = 'VOLUNTEER cancel accepted and reapply';
+    await tab('Candidatures');
     const acceptedRow = page.locator('.event-row').filter({hasText:missionTitle}).filter({has:page.getByRole('button',{name:'Annuler la candidature'})});
     page.once('dialog', dialog => dialog.accept());
     result = await response('PATCH','/api/applications/'+appId+'/cancel',()=>acceptedRow.getByRole('button',{name:'Annuler la candidature'}).click());
     assert.equal(result.status(),200);
+    await tab('Missions');
     result = await response('POST','/api/applications',()=>missionRow.getByRole('button',{name:'Postuler'}).click());
     assert.equal(result.status(),201);
     await logout();
     await login('ADMIN');
     stage = 'ADMIN reject';
+    await tab('Candidatures');
     result = await response('PATCH','/api/applications/'+appId+'/reject',()=>page.locator('.event-row').filter({hasText:missionTitle}).getByRole('button',{name:'Refuser'}).click());
     assert.equal(result.status(),200);
     await logout();
     await login('VOLUNTEER');
+    await tab('Missions');
+    await visible(missionRow);
     assert.ok(await missionRow.getByRole('button',{name:'Candidature refusée'}).isDisabled());
     await page.reload();
     await missionRow.getByRole('button',{name:'Candidature refusée'}).waitFor();

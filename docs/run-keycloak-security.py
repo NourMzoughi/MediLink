@@ -418,6 +418,39 @@ try:
             raise AssertionError("Technical Rabbit endpoint enabled")
         except urllib.error.HTTPError as error:
             assert error.code in (403,404)
+    if "--event-advanced-demo" in sys.argv:
+        admin = login("ADMIN")[0]
+        patient = login("PATIENT")[0]
+        volunteer = login("VOLUNTEER")[0]
+        for i in range(8):
+            start = (dt.datetime.now() + dt.timedelta(days=1+i%4)).replace(hour=9,minute=0,second=0,microsecond=0)
+            body = dict(title=f"Atelier fictif {i+1:02d}", description="Données de démonstration isolées",
+                        type=["AWARENESS","SCREENING","WORKSHOP","CONFERENCE"][i%4],
+                        city=["Tunis","Sfax","Sousse"][i%3], location="Centre fictif",
+                        startDate=start.isoformat(),endDate=(start+dt.timedelta(hours=4)).isoformat(),
+                        capacity=5+i,organizerId=ids["ADMIN"])
+            event_id=call(GATEWAY,"/api/events","POST",body,admin,201)["id"]
+            if i<6:
+                call(GATEWAY,f"/api/events/{event_id}/status?status=PUBLISHED","PATCH",token=admin)
+                reg=call(GATEWAY,"/api/registrations","POST",dict(eventId=event_id,userId=ids["PATIENT"]),patient,201)["id"]
+                if i%2==0:
+                    call(GATEWAY,f"/api/registrations/{reg}/confirm","PATCH",token=admin)
+                if i<3:
+                    mission=call(GATEWAY,"/api/missions","POST",dict(eventId=event_id,title=f"Accueil fictif {i+1}",
+                        description="Mission de démonstration",requiredVolunteers=2,startTime=start.isoformat(),
+                        endTime=(start+dt.timedelta(hours=2)).isoformat()),admin,201)["id"]
+                    app=call(GATEWAY,"/api/applications","POST",dict(missionId=mission,userId=ids["VOLUNTEER"]),volunteer,201)["id"]
+                    if i==0: call(GATEWAY,f"/api/applications/{app}/accept","PATCH",token=admin)
+                    if i==1: call(GATEWAY,f"/api/applications/{app}/reject","PATCH",token=admin)
+            elif i==6:
+                call(GATEWAY,f"/api/events/{event_id}/status?status=CANCELLED","PATCH",token=admin)
+        admin_page=call(GATEWAY,"/api/events/search?keyword=Atelier%20fictif&size=5&sort=title,asc",token=admin)
+        assert admin_page["totalElements"]==8 and len(admin_page["content"])==5
+        patient_page=call(GATEWAY,"/api/events/search?keyword=Atelier%20fictif&status=DRAFT",token=patient)
+        assert patient_page["totalElements"]==0
+        call(GATEWAY,"/api/events/statistics",token=patient,expected=403)
+        assert len(call(GATEWAY,"/api/events/statistics",token=admin)["charts"])==8
+        print("Advanced Event: isolated fixtures, search, pagination, visibility and analytics OK",flush=True)
     if angular_demo:
         with (logs/"angular.log").open("wb") as output:
             processes.append(subprocess.Popen(["node", "node_modules/@angular/cli/bin/ng.js", "serve",
