@@ -1,0 +1,10 @@
+*
+!pom.xml
+!src/
+!src/**
+**/application-local.*
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
