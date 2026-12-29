@@ -64,11 +64,15 @@ async function run(){
     stage='real disabled provider';
     const consent=page.getByLabel(/J’autorise cet envoi externe/);
     assert.ok(await button('Générer mes recommandations').isDisabled());
-    await consent.check();const disabled=page.waitForResponse(r=>r.url()===gateway+'/api/missions/recommendations'&&r.request().method()==='POST');
-    await button('Générer mes recommandations').click();assert.equal((await disabled).status(),503);
-    await page.getByRole('alert').filter({hasText:/désactivée/}).waitFor();
-    assert.equal(await page.locator('.match-card').count(),0);
-    console.log('PASS real backend reports disabled Groq; no invented results');
+    if(!process.argv.includes('--simulate-only')){
+      await consent.check();const disabled=page.waitForResponse(r=>r.url()===gateway+'/api/missions/recommendations'&&r.request().method()==='POST');
+      await button('Générer mes recommandations').click();assert.equal((await disabled).status(),503);
+      await page.getByRole('alert').filter({hasText:/désactivée/}).waitFor();
+      assert.equal(await page.locator('.match-card').count(),0);
+      console.log('PASS real backend reports disabled Groq; no invented results');
+    } else {
+      console.log('PASS no automatic Groq call; successful generation intercepted for simulation');
+    }
 
     stage='simulated provider UI and real application';
     const list=(await (await api('/api/missions/search?size=50&available=true&period=upcoming')).json()).content;

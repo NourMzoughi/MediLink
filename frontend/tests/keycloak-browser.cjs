@@ -47,6 +47,24 @@ async function run() {
   const visible = locator => locator.waitFor({state:'visible',timeout:25000});
   const eventCard = title => page.locator('article.event-card').filter({hasText:title});
   const jwtClaims = () => JSON.parse(Buffer.from(currentToken.split('.')[1], 'base64url').toString('utf8'));
+  async function bloodPermissions(role, title) {
+    await page.goto(app+'/blood-donation');
+    await visible(page.getByRole('heading',{name:'Campagnes',exact:true}));
+    const row = page.locator('tr').filter({hasText:title});
+    await visible(row);
+    assert.equal(await page.getByRole('button',{name:/Nouvelle campagne/}).count(),role==='ADMIN'?1:0);
+    await row.click();
+    if (['ADMIN','DOCTOR'].includes(role)) {
+      await visible(page.getByRole('heading',{name:'Dons · '+title}));
+      await visible(page.getByRole('heading',{name:/Éligibilité d'un donneur/}));
+      assert.equal(await page.getByRole('button',{name:/Enregistrer le don/}).count(),role==='ADMIN'?1:0);
+    } else {
+      assert.equal(await page.getByRole('heading',{name:/Dons ·/}).count(),0);
+      assert.equal(await page.getByRole('heading',{name:/Éligibilité/}).count(),0);
+      assert.equal(await page.getByRole('button',{name:/Analyse IA/}).count(),0);
+    }
+    console.log('PASS Blood UI',role);
+  }
   async function login(role, route='/events') {
     stage = 'login ' + role;
     const navigation = await page.goto(app + route);
@@ -233,12 +251,15 @@ async function run() {
 
     stage = 'Blood and Forum UI';
     await page.goto(app+'/blood-donation');
-    await visible(page.getByRole('heading',{name:'Campagnes de don de sang'}));
+    await visible(page.getByRole('heading',{name:'Campagnes',exact:true}));
     for (let i=0;i<12 && !(await page.getByText(title,{exact:true}).count());i++) {
       await page.getByRole('button',{name:'Actualiser'}).click();
       await page.waitForTimeout(1000);
     }
     await visible(page.getByText(title,{exact:true}));
+    await bloodPermissions('ADMIN',title);
+    await page.getByRole('button',{name:/Analyse IA/}).click();
+    await visible(page.getByText(/Analyse locale par règles métier/));
     await page.goto(app+'/forum');
     await visible(page.getByRole('heading',{name:'Forum Santé'}));
     await visible(page.getByRole('heading',{name:new RegExp(title)}));
@@ -321,6 +342,7 @@ async function run() {
     console.log('PASS',stage);
 
     await login('DOCTOR');
+    await bloodPermissions('DOCTOR',title);
     stage = 'DOCTOR forum and optional AI';
     const topic = 'Discussion fictive ' + Date.now();
     await page.goto(app+'/forum');
@@ -341,6 +363,7 @@ async function run() {
     await logout();
 
     await login('PATIENT');
+    await bloodPermissions('PATIENT',title);
     stage = 'PATIENT forum';
     await page.goto(app+'/forum');
     const discussion = page.locator('article').filter({hasText:topic});
@@ -407,6 +430,8 @@ async function run() {
     await logout();
 
     await login('VOLUNTEER');
+    await bloodPermissions('VOLUNTEER',title);
+    await page.goto(app+'/events');
     stage = 'VOLUNTEER application and foreign data';
     await tab('Missions');
     const missionRow = page.locator('.event-row').filter({hasText:missionTitle});

@@ -42,6 +42,8 @@ billing = "--billing" in sys.argv or angular_demo
 # Keep Event credentials out of the inherited Node/RDV and other service environments.
 event_ai_env = {key: os.environ.pop(key, "") for key in
                 ("EVENT_AI_ENABLED", "EVENT_GROQ_API_KEY", "EVENT_GROQ_MODEL")}
+blood_ai_env = {key: os.environ.pop(key, "") for key in
+                ("BLOOD_AI_API_KEY", "BLOOD_AI_URL", "BLOOD_AI_MODEL")}
 
 def call(base, path, method="GET", data=None, token=None, expected=200, headers=None):
     request = http.Request(base + path, method=method, data=None if data is None else json.dumps(data).encode(),
@@ -103,6 +105,10 @@ def service(name, port, **extra):
         settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
     if name == "medical-record-service":
         settings.update(GROQ_API_KEY="", GROQ_ENABLED="false")
+    if name == "blood-donation-service":
+        settings.update(BLOOD_AI_API_KEY="")
+        if "--blood-ai" in sys.argv:
+            settings.update({key: value for key, value in blood_ai_env.items() if value})
     if name in ("eureka-server", "config-server", "medical-record-service"):
         settings.pop("CONFIG_IMPORT")
     proc = subprocess.Popen([str(java), "-Xmx192m" if ms5 else "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jar)], env=settings, stdout=logfile, stderr=subprocess.STDOUT,
@@ -203,7 +209,7 @@ try:
                     email=role.lower()+"@example.invalid",role=role,status="ACTIVE"),token=admin)["id"]
         assert call(USER,"/internal/users/me",token=token)["id"]==ids[role]
     service("event-volunteer-service",8087,EVENT_DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/events",EVENT_DB_USER="demo",POSTGRES_PASSWORD=password,**mq)
-    service("blood-donation-service",8085,DB_URL="jdbc:h2:mem:security;DB_CLOSE_DELAY=-1",DB_USERNAME="sa",DB_PASSWORD="",SEED_DATA="false",USER_SERVICE_PATH="/internal/directory",MEDILINK_DIRECTORY_KEY=directory_key,USER_VALIDATION_ENABLED="true",**mq)
+    service("blood-donation-service",8085,DB_URL="jdbc:h2:mem:security;DB_CLOSE_DELAY=-1",DB_USERNAME="sa",DB_PASSWORD="",SEED_DATA="false",USER_SERVICE_PATH="/internal/directory",MEDILINK_DIRECTORY_KEY=directory_key,USER_VALIDATION_ENABLED="true",MEDICAL_RECORD_VALIDATION_ENABLED="false",**mq)
     service("forum-service",8084,DB_URL=f"jdbc:postgresql://127.0.0.1:{15435+offset}/forum",DB_USERNAME="demo",DB_PASSWORD=password,FORUM_EVENTS_ENABLED="true",FORUM_HEALTH_EVENTS_ENABLED="true",USER_VALIDATION_ENABLED="true",**mq)
     if ms5:
         rdv_env = dict(os.environ, PORT=str(8090+offset), DB_HOST="127.0.0.1", DB_PORT=str(13310+offset), DB_USER="demo",
@@ -235,7 +241,7 @@ try:
         call(GATEWAY,"/api/users/me",expected=401)
         call(GATEWAY,"/api/users",token=patient,expected=403)
         print("Gateway current profiles and RDV verified",flush=True)
-    wait(lambda: isinstance(call(endpoint(8085),"/api/campagnes"),list),180)
+    wait(lambda: isinstance(call(endpoint(8085),"/api/campagnes",token=admin),list),180)
     wait(lambda: isinstance(call(endpoint(8084),"/api/forum/categories",token=admin),list),180)
     for base in (GATEWAY,EVENT):
         call(base,"/api/events",expected=401)
@@ -268,9 +274,39 @@ try:
         original["status"]=status
         call(USER,f"/api/users/{ids['PATIENT']}","PUT",original,token=admin)
         call(EVENT,"/api/events",token=patient,expected=200 if status=="ACTIVE" else 403)
+        call(endpoint(8085),"/api/campagnes",token=patient,expected=200 if status=="ACTIVE" else 403)
+        call(GATEWAY,"/api/campagnes",token=patient,expected=200 if status=="ACTIVE" else 403)
     print("Gateway, Event, User ownership, DRAFT and roles OK",flush=True)
-    wait(lambda: any(c.get("sourceEventId")==e for c in call(endpoint(8085),"/api/campagnes")),60)
+    wait(lambda: any(c.get("sourceEventId")==e for c in call(endpoint(8085),"/api/campagnes",token=admin)),60)
     wait(lambda: body["title"] in json.dumps(call(endpoint(8084),"/api/forum/posts",token=admin)),60)
+    blood = endpoint(8085)
+    linked = [c for c in call(blood,"/api/campagnes",token=admin) if c.get("sourceEventId")==e]
+    assert len(linked)==1
+    campaign = linked[0]["id"]
+    for target in (blood,GATEWAY):
+        call(target,"/api/campagnes",expected=401)
+        call(target,"/api/campagnes",token="invalid",expected=401)
+        for token in (admin,doctor,patient,volunteer):
+            assert any(c.get("sourceEventId")==e for c in call(target,"/api/campagnes",token=token))
+        for token in (patient,volunteer):
+            call(target,f"/api/campagnes/{campaign}/dons",token=token,expected=403)
+            call(target,"/api/dons/statistiques",token=token,expected=403)
+        call(target,f"/api/campagnes/{campaign}/dons",token=doctor)
+        call(target,"/api/dons/statistiques",token=doctor)
+        call(target,f"/api/campagnes/{campaign}/dons","POST",dict(donneurId=ids["PATIENT"],groupeSanguin="O_POSITIF",quantiteMl=450),doctor,403)
+    donation=dict(donneurId=ids["PATIENT"],groupeSanguin="O_POSITIF",quantiteMl=450)
+    call(GATEWAY,f"/api/campagnes/{campaign}/dons","POST",dict(donation,donneurId=999999999),admin,400)
+    call(GATEWAY,f"/api/campagnes/{campaign}/dons","POST",donation,admin,201)
+    call(GATEWAY,f"/api/campagnes/{campaign}/dons","POST",donation,admin,400)
+    assert call(GATEWAY,f"/api/campagnes/{campaign}/progression",token=admin)["donsEffectues"]==1
+    assert call(GATEWAY,f"/api/dons/donneur/{ids['PATIENT']}/eligibilite",token=doctor)["eligible"] is False
+    if "--blood-ai" not in sys.argv:
+        assert call(GATEWAY,"/api/dons/analyse-ia",token=admin)["moteur"]=="regles"
+    assert len([c for c in call(blood,"/api/campagnes",token=admin) if c.get("sourceEventId")==e])==1
+    posts=call(endpoint(8084),"/api/forum/posts",token=admin)
+    if isinstance(posts,dict): posts=posts.get("content",[])
+    assert sum(body["title"] in p.get("title","") for p in posts)==1
+    print("Blood: active profile, four roles, direct/Gateway, donation/User Feign, eligibility, stock rules and unique campaign/forum discussion OK",flush=True)
     print("Blood and Forum received publication",flush=True)
     forum = endpoint(8084)
     call(USER, "/api/users", expected=401)

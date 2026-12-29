@@ -364,7 +364,7 @@ export class SidebarComponent {
   constructor(public roleCtx: RoleContextService) {}
 
   get permittedMicroservices(): SidebarServiceItem[] {
-    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || (item.route === '/billing' && this.roleCtx.auth.hasRole('PATIENT')) || this.roleCtx.auth.hasRole('ADMIN'));
+    return this.microservices.filter(item => item.route === '/events' || item.route === '/forum' || item.route === '/blood-donation' || (item.route === '/billing' && this.roleCtx.auth.hasRole('PATIENT')) || this.roleCtx.auth.hasRole('ADMIN'));
   }
 
   get initials(): string {

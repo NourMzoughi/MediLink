@@ -3,6 +3,7 @@ package tn.esprit.donsang.client;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import tn.esprit.donsang.dto.UserSummary;
 
 /**
@@ -27,4 +28,9 @@ public interface UserClient {
 
     @GetMapping("${blood-donation.clients.user-service.path:/api/users}/{donneurId}")
     UserSummary getUserById(@PathVariable("donneurId") Long donneurId);
+
+    @GetMapping("/internal/users/me")
+    Identity me(@RequestHeader("Authorization") String authorization);
+
+    record Identity(Long id, String keycloakId, String role, String status) {}
 }

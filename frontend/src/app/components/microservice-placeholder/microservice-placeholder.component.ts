@@ -1,6 +1,3 @@
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
-import { apiError } from '../../auth/api-error';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -27,19 +24,6 @@ const MODULES: Record<string, ModuleMeta> = {
       'Gestion des comptes Patients, Médecins et Administrateurs',
       'Fournit les profils (nom, email, spécialité) à appointment-service en synchrone',
       'Validation des rôles et accès lors de l’intégration avec l’équipe'
-    ]
-  },
-  'blood-donation': {
-    title: 'Don de Sang',
-    subtitle: 'Microservice Blood Donation Service · Campagnes & Donneurs',
-    serviceName: 'BLOOD-DONATION-SERVICE',
-    icon: '🩸',
-    colorClass: 'icon-rose',
-    communication: 'Asynchrone (RabbitMQ) + REST via API Gateway',
-    features: [
-      'Gestion des stocks de poches de sang par groupe sanguin',
-      'Publication d’alertes urgentes via RabbitMQ vers le service Notifications',
-      'Module prêt à être branché sur le microservice de votre coéquipier'
     ]
   },
   events: {
@@ -131,25 +115,13 @@ const MODULES: Record<string, ModuleMeta> = {
         </div>
       </div>
 
-      <section *ngIf="moduleKey==='blood-donation'" class="card">
-        <h2>Campagnes de don de sang</h2>
-        <button class="btn btn-outline" (click)="loadCampaigns()">Actualiser</button>
-        <p *ngIf="campaignLoading">Chargement…</p>
-        <p role="alert" *ngIf="campaignError">{{campaignError}}</p>
-        <article *ngFor="let campaign of campaigns" style="padding:12px 0;border-bottom:1px solid var(--border)">
-          <h3>{{campaign.titre}}</h3><p>{{campaign.lieu}} · {{campaign.statut}} · Événement source #{{campaign.sourceEventId || '—'}}</p>
-        </article>
-        <p *ngIf="!campaignLoading && !campaignError && !campaigns.length">Aucune campagne.</p>
-      </section>
-
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
           <h2 style="font-size:1.08rem; font-weight:800;">Intégration Équipe MediLink</h2>
-          <span class="badge badge-pending">{{ moduleKey === 'blood-donation' ? 'Intégration partielle' : "En attente du backend de l’équipe" }}</span>
+          <span class="badge badge-pending">En attente du backend de l’équipe</span>
         </div>
 
-        <p *ngIf="moduleKey==='blood-donation'" style="margin-bottom:16px">La consultation des campagnes est opérationnelle. Les autres fonctionnalités restent à intégrer dans cette interface.</p>
-        <p *ngIf="moduleKey!=='blood-donation'" style="font-size:0.9rem; color:#4b5563; margin-bottom:16px;">
+        <p style="font-size:0.9rem; color:#4b5563; margin-bottom:16px;">
           Cet onglet est prêt dans la sidebar pour naviguer directement vers ce microservice dès que votre coéquipier aura poussé son API dans <code>MediLink</code>.
         </p>
 
@@ -164,26 +136,13 @@ export class MicroservicePlaceholderComponent implements OnInit {
   meta: ModuleMeta | null = null;
 
   moduleKey = '';
-  campaigns: { id: number; titre: string; lieu: string; statut: string; sourceEventId: number | null }[] = [];
-  campaignLoading = false;
-  campaignError = '';
-  constructor(private route: ActivatedRoute, private http: HttpClient) {}
-
-  loadCampaigns(): void {
-    this.campaignLoading = true;
-    this.campaignError = '';
-    this.http.get<typeof this.campaigns>(environment.gateway + '/api/campagnes').subscribe({
-      next: campaigns => { this.campaigns = campaigns; this.campaignLoading = false; },
-      error: error => { this.campaignError = apiError(error); this.campaignLoading = false; }
-    });
-  }
+  constructor(private route: ActivatedRoute) {}
 
   ngOnInit(): void {
     this.route.data.subscribe((data) => {
       const key = data['moduleKey'] as string;
       this.moduleKey = key;
       this.meta = MODULES[key] || MODULES['users'];
-      if (key === 'blood-donation') this.loadCampaigns();
     });
   }
 }

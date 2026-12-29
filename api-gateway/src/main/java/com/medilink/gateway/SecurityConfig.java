@@ -78,6 +78,8 @@ public class SecurityConfig {
                 .pathMatchers(HttpMethod.PATCH, "/api/registrations/*/cancel").hasAnyRole("ADMIN","PATIENT","VOLUNTEER")
                 .pathMatchers(HttpMethod.PATCH, "/api/applications/*/cancel").hasAnyRole("ADMIN","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/invoices/**").hasAnyRole("ADMIN","PATIENT")
+                .pathMatchers(HttpMethod.GET, "/api/campagnes/*/dons", "/api/dons", "/api/dons/**").hasAnyRole("ADMIN","DOCTOR")
+                .pathMatchers(HttpMethod.GET, "/api/campagnes", "/api/campagnes/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers("/api/**").hasRole("ADMIN")
                 .anyExchange().denyAll())
             .exceptionHandling(e -> e.authenticationEntryPoint((exchange, ex) -> error(exchange, 401))

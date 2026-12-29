@@ -11,7 +11,7 @@ export const routes: Routes = [
   { path: 'appointments', canActivate: [authGuard], component: AppointmentsHubComponent , data: { roles: ['ADMIN'] } },
   { path: 'availabilities', canActivate: [authGuard], component: DoctorAvailabilityComponent , data: { roles: ['ADMIN'] } },
   { path: 'users', canActivate: [authGuard], loadComponent: () => import('./components/users/users.component').then(m => m.UsersComponent), data: { roles: ['ADMIN'] } },
-  { path: 'blood-donation', canActivate: [authGuard], component: MicroservicePlaceholderComponent, data: { roles: ['ADMIN'], moduleKey: 'blood-donation' } },
+  { path: 'blood-donation', canActivate: [authGuard], loadComponent: () => import('./components/blood-donation/blood-donation.component').then(m => m.BloodDonationComponent), data: { roles: ['ADMIN','PATIENT','DOCTOR','VOLUNTEER'] } },
   { path: 'forum', canActivate: [authGuard], loadComponent: () => import('./components/forum.component').then(m => m.ForumComponent) },
   { path: 'billing', canActivate: [authGuard], data: { roles: ['ADMIN','PATIENT'] }, loadComponent: () => import('./components/billing/billing.component').then(m => m.BillingComponent) },
   { path: 'medical-documents', canActivate: [authGuard], data: { roles: ['ADMIN'] },
