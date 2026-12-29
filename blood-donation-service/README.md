@@ -1,5 +1,7 @@
 # blood-donation-service — Microservice Don de Sang & Campagnes de Santé (MediLink)
 
+[![blood-donation-service CI/CD](https://github.com/NourMzoughi/MediLink/actions/workflows/blood-donation-ci.yml/badge.svg)](https://github.com/NourMzoughi/MediLink/actions/workflows/blood-donation-ci.yml)
+
 Microservice Spring Boot gérant les campagnes de santé (`DON_DE_SANG`, `VACCINATION`, `DEPISTAGE`, etc.), l'enregistrement des dons de sang, la règle d'éligibilité des 56 jours et les statistiques par groupe sanguin.
 
 | Élément | Valeur |

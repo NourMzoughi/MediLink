@@ -1,6 +1,9 @@
 package tn.esprit.donsang.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +15,12 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI bloodDonationOpenApi() {
-        return new OpenAPI().info(new Info()
+        return new OpenAPI()
+                // Bouton « Authorize » : coller le jeton Keycloak (Bearer)
+                .components(new Components().addSecuritySchemes("keycloak",
+                        new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList("keycloak"))
+                .info(new Info()
                 .title("MediLink - Blood Donation & Health Campaigns API")
                 .version("1.0.0")
                 .description("Microservice de gestion des campagnes de santé, des dons de sang, "

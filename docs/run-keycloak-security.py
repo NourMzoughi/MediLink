@@ -192,7 +192,7 @@ try:
         call(GATEWAY,"/api/users/me",expected=401)
         call(GATEWAY,"/api/users",token=patient,expected=403)
         print("Gateway current profiles and RDV verified",flush=True)
-    wait(lambda: isinstance(call(endpoint(8085),"/api/campagnes"),list),180)
+    wait(lambda: isinstance(call(endpoint(8085),"/api/campagnes",token=admin),list),180)
     wait(lambda: isinstance(call(endpoint(8084),"/api/forum/categories",token=admin),list),180)
     for base in (GATEWAY,EVENT):
         call(base,"/api/events",expected=401)
@@ -226,7 +226,7 @@ try:
         call(USER,f"/api/users/{ids['PATIENT']}","PUT",original,token=admin)
         call(EVENT,"/api/events",token=patient,expected=200 if status=="ACTIVE" else 403)
     print("Gateway, Event, User ownership, DRAFT and roles OK",flush=True)
-    wait(lambda: any(c.get("sourceEventId")==e for c in call(endpoint(8085),"/api/campagnes")),60)
+    wait(lambda: any(c.get("sourceEventId")==e for c in call(endpoint(8085),"/api/campagnes",token=admin)),60)
     wait(lambda: body["title"] in json.dumps(call(endpoint(8084),"/api/forum/posts",token=admin)),60)
     print("Blood and Forum received publication",flush=True)
     forum = endpoint(8084)
