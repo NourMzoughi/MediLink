@@ -19,7 +19,7 @@ export class EventService {
     for(const [key,value] of Object.entries(cleanFilters(filters))) params=params.set(key,String(value));
     return params;
   }
-  search(tab: Exclude<EventTab,'statistics'>, filters: SearchFilters) {
+  search(tab: Exclude<EventTab,'statistics'|'recommendations'>, filters: SearchFilters) {
     return this.http.get<SearchPage<HealthEvent | Mission | Registration | Application>>(this.api+'/'+tab+'/search',{params:this.params(filters)});
   }
   statistics(filters: SearchFilters={}) {

@@ -2,7 +2,7 @@
   <div class="page-header">
     <div><h1 class="page-title">Événements &amp; bénévolat</h1><p class="page-subtitle">Actions solidaires et campagnes de santé</p></div>
     <div class="header-actions">
-      <button class="btn btn-outline" (click)="load()" [disabled]="loading || busy">Actualiser</button>
+      <button *ngIf="tab!=='recommendations'" class="btn btn-outline" (click)="load()" [disabled]="loading || busy">Actualiser</button>
       <button *ngIf="admin && tab==='events'" class="btn btn-primary" (click)="newEvent()" [disabled]="busy">Créer un événement</button>
     </div>
   </div>
@@ -10,7 +10,7 @@
   <nav class="event-tabs" aria-label="Sections événements et bénévolat">
     <button *ngFor="let item of tabs" type="button" [class.active]="tab===item" [attr.aria-current]="tab===item?'page':null" (click)="selectTab(item)">{{tabLabels[item]}}</button>
   </nav>
-  <ng-container *ngIf="tab!=='statistics'">
+  <ng-container *ngIf="tab!=='statistics' && tab!=='recommendations'">
     <app-event-search [tab]="tab" [filters]="filters" [admin]="admin" (changed)="changeFilters($event)"></app-event-search>
     <div class="results-toolbar">
       <span><strong>{{page.totalElements}}</strong> résultat(s)</span>
@@ -27,6 +27,7 @@
     </div>
   </ng-container>
   <app-event-statistics *ngIf="tab==='statistics' && admin" [data]="report" [filters]="statsFilters" (range)="setStatsRange($event)" (exported)="download($event)"></app-event-statistics>
+  <app-mission-recommendations *ngIf="tab==='recommendations' && canApply"></app-mission-recommendations>
   <p role="alert" class="event-error" *ngIf="error">{{ error }}</p>
   <p role="status" class="event-success" *ngIf="success">{{ success }}</p>
   <p class="loading-state" *ngIf="loading" role="status">Chargement…</p>
@@ -111,5 +112,5 @@
     [admin]="admin" [loading]="loading" [loadFailed]="loadFailed" [actions]="registrationActions" (sort)="sortBy($event)"></app-participation-table>
   <app-participation-table *ngIf="tab==='applications' && (admin || canApply)" kind="applications" [entries]="applications"
     [admin]="admin" [loading]="loading" [loadFailed]="loadFailed" [actions]="applicationActions" (sort)="sortBy($event)"></app-participation-table>
-  <app-event-pagination *ngIf="tab!=='statistics'" [page]="page" (go)="changePage($event)" (size)="changeSize($event)"></app-event-pagination>
+  <app-event-pagination *ngIf="tab!=='statistics' && tab!=='recommendations'" [page]="page" (go)="changePage($event)" (size)="changeSize($event)"></app-event-pagination>
 </div>

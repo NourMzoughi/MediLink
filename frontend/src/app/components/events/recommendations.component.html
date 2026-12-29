@@ -1,0 +1,55 @@
+<section class="recommendation-shell" aria-labelledby="ai-heading">
+  <header class="intro"><span class="ai-icon" aria-hidden="true">✦</span><div><h2 id="ai-heading">Recommandations IA</h2><p>Découvrez les missions qui correspondent à vos compétences et disponibilités.</p></div></header>
+  <p *ngIf="loading" role="status">Chargement de vos préférences…</p>
+  <p class="feedback error" *ngIf="error" role="alert">{{error}}</p>
+  <p class="feedback success" *ngIf="message" role="status">{{message}}</p>
+  <div *ngIf="preferences as p" class="card preference-card">
+    <h3>Mes préférences de bénévolat</h3>
+    <fieldset [disabled]="busy">
+      <legend>Compétences</legend>
+      <div class="choices"><label *ngFor="let skill of skills" [class.selected]="p.skills.includes(skill)"><input type="checkbox" [checked]="p.skills.includes(skill)" (change)="toggle('skills',skill)">{{skill}}</label></div>
+    </fieldset>
+    <fieldset [disabled]="busy">
+      <legend>Centres d’intérêt</legend>
+      <div class="choices"><label *ngFor="let interest of interests" [class.selected]="p.interests.includes(interest)"><input type="checkbox" [checked]="p.interests.includes(interest)" (change)="toggle('interests',interest)">{{interest}}</label></div>
+    </fieldset>
+    <div class="form-grid">
+      <label>Ville souhaitée<select aria-label="Ville souhaitée" class="input-control" [(ngModel)]="p.city" (ngModelChange)="changed()" [disabled]="busy"><option value="">Toutes les villes</option><option *ngFor="let city of cities" [value]="city">{{city}}</option></select></label>
+      <label>Expérience<select aria-label="Expérience" class="input-control" [(ngModel)]="p.experience" (ngModelChange)="changed()" [disabled]="busy"><option *ngFor="let level of experience" [value]="level">{{level}}</option></select></label>
+      <label class="check-line"><input type="checkbox" [(ngModel)]="p.cityRequired" (ngModelChange)="changed()" [disabled]="busy||!p.city">Limiter les missions à cette ville</label>
+    </div>
+    <fieldset [disabled]="busy"><legend>Disponibilités — jours</legend>
+      <div class="choices"><label *ngFor="let day of days" [class.selected]="p.days.includes(day[0])"><input type="checkbox" [checked]="p.days.includes(day[0])" (change)="toggle('days',day[0])">{{day[1]}}</label></div>
+      <p class="hint">Aucun jour sélectionné : tous les jours. Les horaires renseignés limitent les missions à ce créneau dans la journée.</p>
+    </fieldset>
+    <div class="form-grid"><label>Disponible de<input class="input-control" type="time" [(ngModel)]="p.availableFrom" (ngModelChange)="changed()" [disabled]="busy"></label>
+      <label>Disponible jusqu’à<input class="input-control" type="time" [(ngModel)]="p.availableTo" (ngModelChange)="changed()" [disabled]="busy"></label></div>
+    <p class="feedback error" *ngIf="invalidTimes">Renseignez deux horaires dans l’ordre chronologique.</p>
+    <fieldset [disabled]="busy"><legend>Types d’événements préférés</legend>
+      <div class="choices"><label *ngFor="let type of types" [class.selected]="p.preferredTypes.includes(type[0])"><input type="checkbox" [checked]="p.preferredTypes.includes(type[0])" (change)="toggle('preferredTypes',type[0])">{{type[1]}}</label></div>
+    </fieldset>
+    <div class="save-row"><button type="button" class="btn btn-primary" (click)="save()" [disabled]="busy||invalidTimes">{{saving?'Enregistrement…':'Enregistrer mes préférences'}}</button>
+      <span class="hint" *ngIf="dirty">Modifications non enregistrées</span></div>
+  </div>
+  <div class="card consent-card" *ngIf="preferences">
+    <h3>Générer une sélection personnalisée</h3>
+    <p>Groq reçoit vos catégories de préférences et les caractéristiques anonymisées des missions. Les données d’identité, coordonnées, textes libres et données médicales restent dans MediLink. Le score reflète une estimation de compatibilité du modèle.</p>
+    <p class="hint" *ngIf="!aiAvailable">L’IA Event est désactivée ou sa clé Groq n’est pas configurée.</p>
+    <label class="check-line"><input type="checkbox" [(ngModel)]="consent" [disabled]="busy">J’autorise cet envoi externe pour cette génération.</label>
+    <button type="button" class="btn btn-primary" (click)="generate()" [disabled]="busy||dirty||!saved||!consent">{{generating?'Analyse des missions…':'Générer mes recommandations'}}</button>
+    <p class="hint" *ngIf="!saved||dirty">Enregistrez vos préférences avant de générer les recommandations.</p>
+  </div>
+  <div class="recommendations" *ngIf="results.length">
+    <h3>Vos missions recommandées</h3>
+    <article class="card match-card" *ngFor="let item of results">
+      <div class="match-heading"><div><span class="type">{{labels[item.mission.type]||item.mission.type}}</span><h4>{{item.mission.title}}</h4></div><strong class="score">{{item.score}} %</strong></div>
+      <span class="hint">Compatibilité estimée</span><progress [value]="item.score" max="100" aria-label="Compatibilité estimée"></progress>
+      <p>{{item.reason}}</p>
+      <div class="skills" *ngIf="item.matchingSkills.length"><span *ngFor="let skill of item.matchingSkills">{{skill}}</span></div>
+      <p class="metadata">{{item.mission.city}} · {{item.mission.location}} · {{item.mission.startTime|date:'dd/MM/yyyy HH:mm'}}<br><strong>{{item.mission.availablePlaces}} place(s) disponible(s)</strong></p>
+      <div class="detail" *ngIf="expanded.has(item.mission.id)"><p>{{item.mission.description||'Description non renseignée.'}}</p><p>Fin : {{item.mission.endTime|date:'dd/MM/yyyy HH:mm'}}</p></div>
+      <div class="save-row"><button class="btn btn-outline" type="button" (click)="details(item.mission.id)" [attr.aria-expanded]="expanded.has(item.mission.id)">Détails</button>
+        <button class="btn btn-primary" type="button" [disabled]="busy" (click)="apply(item)">{{applying===item.mission.id?'Envoi…':'Postuler'}}</button></div>
+    </article>
+  </div>
+</section>

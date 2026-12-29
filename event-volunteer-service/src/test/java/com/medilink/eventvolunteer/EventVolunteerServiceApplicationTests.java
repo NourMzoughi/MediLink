@@ -56,6 +56,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
+        "EVENT_AI_ENABLED=false",
+        "EVENT_GROQ_API_KEY=",
         "spring.config.import=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "medilink.outbox.poll-ms=200",
@@ -114,6 +116,7 @@ class EventVolunteerServiceApplicationTests {
                     case "Bearer other-patient" -> "{\"id\":1003,\"keycloakId\":\"other-patient\",\"role\":\"PATIENT\",\"status\":\"ACTIVE\"}";
                     case "Bearer volunteer-token" -> "{\"id\":1004,\"keycloakId\":\"volunteer-token\",\"role\":\"VOLUNTEER\",\"status\":\"ACTIVE\"}";
                     case "Bearer other-volunteer" -> "{\"id\":1005,\"keycloakId\":\"other-volunteer\",\"role\":\"VOLUNTEER\",\"status\":\"ACTIVE\"}";
+                    case "Bearer suspended-volunteer" -> "{\"id\":1007,\"keycloakId\":\"suspended-volunteer\",\"role\":\"VOLUNTEER\",\"status\":\"SUSPENDED\"}";
                     case "Bearer suspended" -> "{\"id\":1006,\"keycloakId\":\"suspended\",\"role\":\"PATIENT\",\"status\":\"SUSPENDED\"}";
                     default -> null;
                 };
@@ -171,7 +174,7 @@ class EventVolunteerServiceApplicationTests {
                 count++;
             }
         }
-        assertThat(count).isEqualTo(33);
+        assertThat(count).isEqualTo(37);
         mvc.perform(get("/swagger-ui/index.html")).andExpect(result ->
                 assertThat(result.getResponse().getStatus()).isEqualTo(200));
         for (String resource : List.of("events", "registrations", "missions", "applications")) {
@@ -536,6 +539,63 @@ class EventVolunteerServiceApplicationTests {
         assertThat(asUser(get("/api/applications/{id}", application), "other-volunteer", "VOLUNTEER")).isEqualTo(403);
         assertThat(asUser(patch("/api/applications/{id}/cancel", application), "other-volunteer", "VOLUNTEER")).isEqualTo(403);
         assertThat(asUser(patch("/api/applications/{id}/cancel", application), "volunteer-token", "VOLUNTEER")).isEqualTo(200);
+    }
+
+    @Autowired com.medilink.eventvolunteer.recommendation.EligibleMissions eligibleMissions;
+
+    @Test
+    void recommendationPreferencesAndEligibilityAreScopedToActiveVolunteer() throws Exception {
+        var profile=new com.medilink.eventvolunteer.recommendation.VolunteerPreferences(
+                List.of("Accueil"),List.of("Solidarité"),"Sfax",true,"Débutant",List.of(),null,null,List.of());
+        var other=new com.medilink.eventvolunteer.recommendation.VolunteerPreferences(
+                List.of("Logistique"),List.of(),"Tozeur",true,"Confirmé",List.of(),null,null,List.of());
+        assertThat(asUser(put("/api/missions/preferences").contentType("application/json")
+                .content(json.writeValueAsString(profile)), "volunteer-token","VOLUNTEER")).isEqualTo(200);
+        assertThat(asUser(put("/api/missions/preferences").contentType("application/json")
+                .content(json.writeValueAsString(other)), "other-volunteer","VOLUNTEER")).isEqualTo(200);
+        var saved=mvc.perform(get("/api/missions/preferences").with(jwt().jwt(j->j.subject("volunteer-token").tokenValue("volunteer-token"))
+                .authorities(new SimpleGrantedAuthority("ROLE_VOLUNTEER")))).andReturn().getResponse();
+        assertThat(saved.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(saved.getContentAsString()).path("preferences").path("city").asString()).isEqualTo("Sfax");
+        assertThat(asUser(get("/api/missions/preferences"), "patient-token","PATIENT")).isEqualTo(403);
+        assertThat(asUser(get("/api/missions/preferences"), "suspended-volunteer","VOLUNTEER")).isEqualTo(403);
+        assertThat(status(get("/api/missions/preferences"))).isEqualTo(403);
+        assertThat(mvc.perform(get("/api/missions/preferences")).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(asUser(put("/api/missions/preferences").contentType("application/json")
+                .content("{\"skills\":[\"secret@example.invalid\"],\"interests\":[],\"city\":\"\",\"experience\":\"Débutant\",\"days\":[],\"preferredTypes\":[]}"),
+                "volunteer-token","VOLUNTEER")).isEqualTo(400);
+
+        long event=published(10);
+        jdbc.update("update health_events set city='Sfax' where id=?",event);
+        long valid=createMission(event,2), full=createMission(event,1), already=createMission(event,2), rejected=createMission(event,2), expired=createMission(event,2);
+        long accepted=enroll("applications","missionId",full,1005);
+        call(patch("/api/applications/{id}/accept",accepted),200);
+        enroll("applications","missionId",already,1004);
+        long rejectedId=enroll("applications","missionId",rejected,1004);
+        call(patch("/api/applications/{id}/reject",rejectedId),200);
+        jdbc.update("update volunteer_missions set start_time=?,end_time=? where id=?",LocalDateTime.now().minusHours(2),LocalDateTime.now().minusHours(1),expired);
+        long draft=createEvent(3);jdbc.update("update health_events set city='Sfax' where id=?",draft);
+        long hidden=createMission(draft,2);
+        long cancelledEvent=published(3);jdbc.update("update health_events set city='Sfax' where id=?",cancelledEvent);
+        long cancelled=createMission(cancelledEvent,2);
+        call(patch("/api/events/{id}/status",cancelledEvent).param("status","CANCELLED"),200);
+        long far=createMission(published(3),2);
+        assertThat(eligibleMissions.find(1004,profile,List.of(valid,full,already,rejected,expired,hidden,cancelled,far)))
+                .extracting(com.medilink.eventvolunteer.recommendation.EligibleMissions.Mission::id).containsExactly(valid);
+        var wrongDay=new com.medilink.eventvolunteer.recommendation.VolunteerPreferences(profile.skills(),profile.interests(),
+                profile.city(),true,profile.experience(),List.of(start.plusDays(1).getDayOfWeek()),null,null,List.of());
+        assertThat(eligibleMissions.find(1004,wrongDay,List.of(valid))).isEmpty();
+        assertThat(asUser(post("/api/missions/recommendations").contentType("application/json").content("{\"consent\":true}"),
+                "volunteer-token","VOLUNTEER")).isEqualTo(503);
+        assertThat(asUser(post("/api/missions/recommendations").contentType("application/json").content("{\"consent\":false}"),
+                "volunteer-token","VOLUNTEER")).isEqualTo(400);
+        var current=mvc.perform(post("/api/missions/recommendations/availability").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("missionIds",List.of(valid,full,already))))
+                .with(jwt().jwt(j -> j.subject("volunteer-token").tokenValue("volunteer-token"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_VOLUNTEER")))).andReturn().getResponse();
+        assertThat(current.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(current.getContentAsString()).size()).isEqualTo(1);
+        assertThat(json.readTree(current.getContentAsString()).get(0).path("id").asLong()).isEqualTo(valid);
     }
 
     private int asUser(MockHttpServletRequestBuilder request, String token, String role) throws Exception {

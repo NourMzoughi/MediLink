@@ -69,6 +69,7 @@ public class SecurityConfig {
                 .pathMatchers("/api/forum/posts/**", "/api/forum/comments/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/users/me").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/events/**").hasAnyRole("ADMIN","PATIENT","DOCTOR","VOLUNTEER")
+                .pathMatchers("/api/missions/preferences", "/api/missions/recommendations", "/api/missions/recommendations/**").hasRole("VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/missions/**").hasAnyRole("ADMIN","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/registrations/**").hasAnyRole("ADMIN","PATIENT","VOLUNTEER")
                 .pathMatchers(HttpMethod.GET, "/api/applications/**").hasAnyRole("ADMIN","VOLUNTEER")

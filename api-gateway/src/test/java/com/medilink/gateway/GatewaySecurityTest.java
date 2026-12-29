@@ -23,6 +23,16 @@ class GatewaySecurityTest {
         client().mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))
             .post().uri("/api/events").exchange().expectStatus().isForbidden();
     }
+    @Test void onlyVolunteerCanAccessRecommendationEndpoints() {
+        for(String role : java.util.List.of("ADMIN","PATIENT","DOCTOR")){
+            var requester=client().mutateWith(mockJwt().authorities(new SimpleGrantedAuthority("ROLE_"+role)));
+            requester.get().uri("/api/missions/preferences").exchange().expectStatus().isForbidden();
+            requester.put().uri("/api/missions/preferences").exchange().expectStatus().isForbidden();
+            requester.post().uri("/api/missions/recommendations").exchange().expectStatus().isForbidden();
+            requester.post().uri("/api/missions/recommendations/availability").exchange().expectStatus().isForbidden();
+        }
+        client().post().uri("/api/missions/recommendations").exchange().expectStatus().isUnauthorized();
+    }
     @Test void angularPreflight() {
         client().options().uri("/api/events").header("Origin", "http://localhost:4200")
             .header("Access-Control-Request-Method", "GET").header("Access-Control-Request-Headers", "authorization")

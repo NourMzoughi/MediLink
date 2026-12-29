@@ -16,11 +16,12 @@ import { EventStatisticsComponent } from './event-statistics.component';
 import { EventResultsComponent } from './event-results.component';
 import { MissionResultsComponent } from './mission-results.component';
 import { ParticipationTableComponent } from './participation-table.component';
+import { RecommendationsComponent } from './recommendations.component';
 
 @Component({
   selector: 'app-events',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SearchToolbarComponent, PaginationComponent, EventKpisComponent, EventStatisticsComponent, EventResultsComponent, MissionResultsComponent, ParticipationTableComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SearchToolbarComponent, PaginationComponent, EventKpisComponent, EventStatisticsComponent, EventResultsComponent, MissionResultsComponent, ParticipationTableComponent, RecommendationsComponent],
   templateUrl: './events.component.html',
   styleUrls: ['./events.component.css']
 })
@@ -88,7 +89,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   get userId() { return this.auth.profile()?.id; }
   get tabs(): EventTab[] {
     if(this.admin)return ['events','missions','registrations','applications','statistics'];
-    if(this.canApply)return ['events','missions','registrations','applications'];
+    if(this.canApply)return ['events','missions','registrations','applications','recommendations'];
     if(this.canRegister)return ['events','registrations'];
     return ['events'];
   }
@@ -97,6 +98,7 @@ export class EventsComponent implements OnInit, OnDestroy {
     this.refresh$.pipe(switchMap(()=>{
       this.loading=true;this.loadFailed=false;this.error='';
       const tab=this.tab;
+      if(tab==='recommendations')return of(null);
       const request:Observable<SearchPage<HealthEvent|Mission|Registration|Application>|EventAnalytics>=tab==='statistics'
         ?this.service.statistics(this.statsFilters):this.service.search(tab,this.filters);
       return request.pipe(catchError(error=>{this.error=apiError(error);this.loadFailed=true;return of(null);}));

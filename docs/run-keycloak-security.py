@@ -39,6 +39,9 @@ containers = []
 angular_demo = "--angular-demo" in sys.argv
 ms5 = "--ms5" in sys.argv or angular_demo
 billing = "--billing" in sys.argv or angular_demo
+# Keep Event credentials out of the inherited Node/RDV and other service environments.
+event_ai_env = {key: os.environ.pop(key, "") for key in
+                ("EVENT_AI_ENABLED", "EVENT_GROQ_API_KEY", "EVENT_GROQ_MODEL")}
 
 def call(base, path, method="GET", data=None, token=None, expected=200, headers=None):
     request = http.Request(base + path, method=method, data=None if data is None else json.dumps(data).encode(),
@@ -84,6 +87,18 @@ def service(name, port, **extra):
                     EUREKA_URL=endpoint(8761)+"/eureka/", EUREKA_ENABLED="true",
                     EUREKA_INSTANCE_HOSTNAME="127.0.0.1", EUREKA_INSTANCE_IP_ADDRESS="127.0.0.1",
                     EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS="5", **extra)
+    # The Event provider is explicitly opt-in and its key is scoped to Event only.
+    for key in ("EVENT_AI_ENABLED", "EVENT_GROQ_API_KEY", "EVENT_GROQ_MODEL"):
+        settings.pop(key, None)
+    if name == "event-volunteer-service":
+        settings.update(EVENT_AI_ENABLED="false", EVENT_GROQ_API_KEY="", EVENT_GROQ_MODEL="openai/gpt-oss-20b")
+        if "--event-ai" in sys.argv:
+            local = ROOT / "docker/event-ai/.env"
+            values = dict(line.split("=", 1) for line in local.read_text(encoding="utf-8-sig").splitlines()
+                          if "=" in line and not line.lstrip().startswith("#")) if local.exists() else {}
+            settings.update(EVENT_AI_ENABLED=values.get("EVENT_AI_ENABLED", event_ai_env["EVENT_AI_ENABLED"] or "true"),
+                            EVENT_GROQ_API_KEY=values.get("EVENT_GROQ_API_KEY", event_ai_env["EVENT_GROQ_API_KEY"]),
+                            EVENT_GROQ_MODEL=values.get("EVENT_GROQ_MODEL", event_ai_env["EVENT_GROQ_MODEL"] or "openai/gpt-oss-20b"))
     if name == "forum-service":
         settings.update(FORUM_AI_OPENAI_KEY="", FORUM_AI_API_KEY="", FORUM_AI_OLLAMA_URL="")
     if name == "medical-record-service":
@@ -435,6 +450,12 @@ try:
                 reg=call(GATEWAY,"/api/registrations","POST",dict(eventId=event_id,userId=ids["PATIENT"]),patient,201)["id"]
                 if i%2==0:
                     call(GATEWAY,f"/api/registrations/{reg}/confirm","PATCH",token=admin)
+                if i>=3:
+                    title, description = [("Accueil et communication", "Accueil et orientation"),
+                                          ("Logistique solidaire", "Organisation et préparation du matériel"),
+                                          ("Animation de prévention", "Animation, communication et travail en équipe")][i-3]
+                    call(GATEWAY,"/api/missions","POST",dict(eventId=event_id,title=title,description=description,
+                        requiredVolunteers=3,startTime=start.isoformat(),endTime=(start+dt.timedelta(hours=2)).isoformat()),admin,201)
                 if i<3:
                     mission=call(GATEWAY,"/api/missions","POST",dict(eventId=event_id,title=f"Accueil fictif {i+1}",
                         description="Mission de démonstration",requiredVolunteers=2,startTime=start.isoformat(),
