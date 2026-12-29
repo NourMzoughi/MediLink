@@ -28,3 +28,8 @@ La Gateway commune écoute sur 9000. User utilise MySQL sur 3307 et sert les pro
 
 - [Rapport et procédure Billing](docs/BILLING_INTEGRATION_REPORT.md)
 - Angular : /billing (ADMIN, PATIENT propriétaire). Billing écoute sur 8091, MySQL fictif indépendant sur 13311.
+
+## Événements & bénévolat — étape 8.15A
+
+- [Recherche, statistiques, exports et démonstration](docs/EVENT_ADVANCED_815A_REPORT.md)
+- [Collection Postman complémentaire](docs/Event-Advanced-815A.postman_collection.json)

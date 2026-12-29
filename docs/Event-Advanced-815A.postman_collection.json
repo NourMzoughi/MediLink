@@ -1,0 +1,212 @@
+{
+  "info": {
+    "name": "MediLink Event & Volunteer — 8.15A",
+    "description": "Requêtes de lecture. Obtenir un token PKCE local avec medilink-postman, renseigner access_token en variable locale.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:9000"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": "1"
+    },
+    {
+      "key": "missionId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Événements paginés",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search?keyword=Atelier&size=5&page=0&sort=title,asc"
+      }
+    },
+    {
+      "name": "Événements publiés avec places",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search?status=PUBLISHED&available=true&sort=startDate,asc"
+      }
+    },
+    {
+      "name": "Missions disponibles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/missions/search?available=true&page=0&size=10"
+      }
+    },
+    {
+      "name": "Inscriptions confirmées",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/registrations/search?status=CONFIRMED&page=0&size=10"
+      }
+    },
+    {
+      "name": "Candidatures",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/applications/search?missionId={{missionId}}&size=10"
+      }
+    },
+    {
+      "name": "Statistiques ADMIN",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/statistics"
+      }
+    },
+    {
+      "name": "Événements PDF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/export?format=pdf&sort=title,asc"
+      }
+    },
+    {
+      "name": "Missions Excel",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/missions/export?format=xlsx"
+      }
+    },
+    {
+      "name": "Inscriptions personnelles Excel",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/registrations/export?format=xlsx"
+      }
+    },
+    {
+      "name": "Candidatures personnelles PDF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/applications/export?format=pdf"
+      }
+    },
+    {
+      "name": "Fiche événement",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/{{eventId}}/export?format=pdf"
+      }
+    },
+    {
+      "name": "Rapport statistique Excel",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/statistics/export?format=xlsx"
+      }
+    },
+    {
+      "name": "Anonyme – accès refusé",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Taille invalide",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search?size=51"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tri invalide",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search?sort=unknown,asc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dates inversées",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{gateway}}/api/events/search?startDate=2026-12-30&endDate=2026-12-01"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

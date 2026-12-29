@@ -98,3 +98,7 @@ Voir [validation complète 8.13](FULL_TEAM_INTEGRATION_REPORT.md) pour les règl
 ## Facturation (8.14)
 
 Le lanceur --angular-demo inclut Billing sur 8091 et sa base MySQL isolée sur 13311. Dans Angular, ADMIN accède à Facturation pour la gestion fictive ; PATIENT consulte ses propres factures et PDF. Les autres rôles sont refusés. Le client Keycloak commun est réutilisé par React Billing pour la validation isolée. Voir [rapport 8.14](BILLING_INTEGRATION_REPORT.md).
+
+## Événements & bénévolat avancés (8.15A)
+
+La route Angular /events propose les onglets par rôle, la recherche backend, les statistiques ADMIN et les exports PDF/XLSX selon propriété. Lancer le même script isolé avec --event-advanced-demo pour obtenir les jeux fictifs variés. Voir [rapport et API](EVENT_ADVANCED_815A_REPORT.md).
