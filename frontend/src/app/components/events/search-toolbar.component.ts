@@ -14,9 +14,11 @@ import { eventTypes, statusLabels } from './event-labels';
         <label>Statut<select formControlName="status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option *ngFor="let s of statuses" [value]="s">{{statusLabels[s]}}</option></select></label>
         <label *ngIf="tab==='events'">Type<select formControlName="type" aria-label="Filtrer par type"><option value="">Tous les types</option><option *ngFor="let type of types" [value]="type">{{eventTypes[type]}}</option></select></label>
         <label>Tri<select formControlName="sort" aria-label="Trier par"><option *ngFor="let sort of sorts" [value]="sort.field">{{sort.label}}</option></select></label>
-        <button type="button" class="btn btn-outline" (click)="expanded=!expanded" [attr.aria-expanded]="expanded">Filtres avancés</button>
-        <button class="btn btn-primary" type="submit">Rechercher</button>
-        <button class="btn btn-outline" type="button" (click)="reset()">Réinitialiser</button>
+        <div class="search-actions">
+          <button type="button" class="btn btn-outline" (click)="expanded=!expanded" [attr.aria-expanded]="expanded">Filtres avancés</button>
+          <button class="btn btn-primary" type="submit">Rechercher</button>
+          <button class="btn btn-outline" type="button" (click)="reset()">Réinitialiser</button>
+        </div>
       </div>
       <div class="advanced" *ngIf="expanded">
         <label *ngIf="tab==='events'">Ville<input formControlName="city" placeholder="Ex. Tunis"></label>
@@ -38,7 +40,10 @@ import { eventTypes, statusLabels } from './event-labels';
     label{display:flex;flex-direction:column;gap:5px;font-size:.78rem;font-weight:600;min-width:110px;flex:1}
     input,select{border:1px solid var(--border,#dbe3ec);padding:9px;border-radius:8px;background:white;min-width:0;width:100%;color:#26364a}
     .search-field{display:flex;flex-direction:row;align-items:center;min-width:min(100%,200px);flex:2}.search-field span{font-size:24px;color:var(--primary)}
-    button{white-space:nowrap}@media(max-width:700px){.search-main button{flex:1}.search-field{flex-basis:100%}}
+    button{white-space:nowrap}.search-main>label{flex:1 1 135px;min-width:135px}
+    .search-main>.search-field{flex:2 1 200px;min-width:min(100%,200px)}
+    .search-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+    @media(max-width:700px){.search-main>.search-field{flex-basis:100%}.search-actions{width:100%;justify-content:flex-start}.search-actions button{flex:1}}
   `]
 })
 export class SearchToolbarComponent implements OnChanges,OnDestroy {

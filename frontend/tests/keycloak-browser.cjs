@@ -137,6 +137,7 @@ async function run() {
       await click('Rechercher');
       await visible(page.getByText('8 résultat(s)',{exact:false}).first());
       stage='ADMIN advanced page size';
+      assert.equal(await page.getByLabel('Taille de page').inputValue(),'10');
       await page.getByLabel('Taille de page').selectOption('5');
       await page.waitForURL(/size=5/);
       await visible(page.getByText('Page 1 / 2',{exact:false}));
@@ -146,6 +147,7 @@ async function run() {
       stage='ADMIN advanced reload page';
       await page.reload();
       await visible(page.getByText('Page 2 / 2',{exact:false}));
+      assert.equal(await page.getByLabel('Taille de page').inputValue(),'5');
       stage='ADMIN advanced sorting';
       await page.getByLabel('Trier par').selectOption('title,asc');
       await click('Rechercher');
