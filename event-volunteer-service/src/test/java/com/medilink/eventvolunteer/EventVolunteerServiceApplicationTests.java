@@ -171,12 +171,133 @@ class EventVolunteerServiceApplicationTests {
                 count++;
             }
         }
-        assertThat(count).isEqualTo(22);
+        assertThat(count).isEqualTo(33);
         mvc.perform(get("/swagger-ui/index.html")).andExpect(result ->
                 assertThat(result.getResponse().getStatus()).isEqualTo(200));
         for (String resource : List.of("events", "registrations", "missions", "applications")) {
             assertThat(call(get("/api/" + resource), 200).isArray()).isTrue();
         }
+    }
+
+    @Test
+    void advancedSearchPaginationVisibilityAndExport() throws Exception {
+        long first = createEvent(9);
+        long second = createEvent(12);
+        jdbc.update("update health_events set title=?,city=?,status='PUBLISHED' where id=?", "École avancée alpha", "Tunis", first);
+        jdbc.update("update health_events set title=?,city=? where id=?", "École avancée beta", "Tunis", second);
+        long outboxBefore = jdbc.queryForObject("select count(*) from event_outbox", Long.class);
+        var filtered = call(get("/api/events/search").param("keyword","ecole avancee").param("city","TUNIS")
+                .param("minCapacity","9").param("maxCapacity","12").param("size","1").param("sort","title,asc"),200);
+        assertThat(filtered.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(filtered.path("totalPages").asLong()).isEqualTo(2);
+        assertThat(filtered.path("content").get(0).path("id").asLong()).isEqualTo(first);
+        var descending = call(get("/api/events/search").param("keyword","ecole avancee").param("size","1").param("sort","title,desc"),200);
+        assertThat(descending.path("content").get(0).path("id").asLong()).isEqualTo(second);
+        var next = call(get("/api/events/search").param("keyword","ecole avancee").param("page","1").param("size","1").param("sort","title,asc"),200);
+        assertThat(next.path("last").asBoolean()).isTrue();
+        assertThat(next.path("content").get(0).path("id").asLong()).isEqualTo(second);
+        assertThat(call(get("/api/events/search").param("keyword","ecole avancee%"),200).path("totalElements").asLong()).isZero();
+        jdbc.update("update health_events set start_date=?,end_date=? where id=?",LocalDateTime.now().minusDays(2),LocalDateTime.now().minusDays(1),second);
+        assertThat(call(get("/api/events/search").param("keyword","ecole avancee").param("period","past"),200).path("totalElements").asLong()).isEqualTo(1);
+        assertThat(call(get("/api/events/search").param("keyword","ecole avancee").param("period","upcoming"),200).path("totalElements").asLong()).isEqualTo(1);
+        assertThat(status(get("/api/events/search").param("sort","title;drop,asc"))).isEqualTo(400);
+        assertThat(status(get("/api/events/search").param("size","51"))).isEqualTo(400);
+        assertThat(status(get("/api/events/search").param("minCapacity","12").param("maxCapacity","1"))).isEqualTo(400);
+        assertThat(status(get("/api/events/search").param("startDate","2026-12-30").param("endDate","2026-12-01"))).isEqualTo(400);
+        var patient = mvc.perform(get("/api/events/search").param("keyword","ecole avancee").with(jwt().jwt(j->j.subject("patient-token").tokenValue("patient-token"))
+                .authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))).andReturn().getResponse();
+        assertThat(patient.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(patient.getContentAsString()).path("totalElements").asLong()).isEqualTo(1);
+        assertThat(asUser(get("/api/events/statistics"),"patient-token","PATIENT")).isEqualTo(403);
+        assertThat(asUser(get("/api/events/export"),"patient-token","PATIENT")).isEqualTo(403);
+        assertThat(mvc.perform(get("/api/events/search")).andReturn().getResponse().getStatus()).isEqualTo(401);
+        var stats = call(get("/api/events/statistics"),200);
+        assertThat(stats.path("kpis").path("events").asLong()).isGreaterThanOrEqualTo(2);
+        assertThat(stats.path("charts").size()).isEqualTo(8);
+        var pdf = mvc.perform(get("/api/events/export").param("keyword","ecole avancee").with(jwt().jwt(j->j.subject("admin-test")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andReturn().getResponse();
+        assertThat(pdf.getStatus()).isEqualTo(200);
+        var reader = new com.lowagie.text.pdf.PdfReader(pdf.getContentAsByteArray());
+        assertThat(reader.getNumberOfPages()).isPositive(); reader.close();
+        var excel = mvc.perform(get("/api/events/export").param("keyword","ecole avancee").param("format","xlsx").param("size","1")
+                .with(jwt().jwt(j->j.subject("admin-test")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andReturn().getResponse();
+        assertThat(excel.getStatus()).isEqualTo(200);
+        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(excel.getContentAsByteArray()))) {
+            var sheet=book.getSheet("Résultats");
+            assertThat(sheet.getLastRowNum()).isEqualTo(2);
+            assertThat(sheet.getRow(1).getCell(0).getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.NUMERIC);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from event_outbox",Long.class)).isEqualTo(outboxBefore);
+    }
+
+    @Test
+    void advancedOwnershipAndCapacity() throws Exception {
+        long event=published(3);
+        long mission=createMission(event,2);
+        long registration=call(post("/api/registrations").contentType("application/json").content(json.writeValueAsString(Map.of("eventId",event,"userId",1002))),201).path("id").asLong();
+        call(patch("/api/registrations/{id}/confirm",registration),200);
+        var result=call(get("/api/events/search").param("eventId",String.valueOf(event)).param("available","true"),200);
+        assertThat(result.path("content").get(0).path("occupied").asLong()).isEqualTo(1);
+        assertThat(result.path("content").get(0).path("availablePlaces").asLong()).isEqualTo(2);
+        assertThat(call(get("/api/missions/search").param("eventId",String.valueOf(event)),200).path("content").get(0).path("id").asLong()).isEqualTo(mission);
+        var foreign=mvc.perform(get("/api/registrations/search").param("eventId",String.valueOf(event)).with(jwt().jwt(j->j.subject("other-patient").tokenValue("other-patient")).authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))).andReturn().getResponse();
+        assertThat(foreign.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(foreign.getContentAsString()).path("totalElements").asLong()).isZero();
+        var mine=mvc.perform(get("/api/registrations/search").param("eventId",String.valueOf(event)).with(jwt().jwt(j->j.subject("patient-token").tokenValue("patient-token")).authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))).andReturn().getResponse();
+        assertThat(mine.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(mine.getContentAsString()).path("totalElements").asLong()).isEqualTo(1);
+        assertThat(asUser(get("/api/applications/search"),"patient-token","PATIENT")).isEqualTo(403);
+        for(long userId:List.of(1003L,1004L)) {
+            long r=call(post("/api/registrations").contentType("application/json").content(json.writeValueAsString(Map.of("eventId",event,"userId",userId))),201).path("id").asLong();
+            call(patch("/api/registrations/{id}/confirm",r),200);
+        }
+        var full=call(get("/api/events/search").param("eventId",String.valueOf(event)).param("available","false"),200);
+        assertThat(full.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(full.path("content").get(0).path("availablePlaces").asLong()).isZero();
+    }
+
+    @Test
+    void statisticsPeriodAndPrivateExports() throws Exception {
+        long event=published(4);
+        long mission=createMission(event,2);
+        long registration=call(post("/api/registrations").contentType("application/json").content(json.writeValueAsString(Map.of("eventId",event,"userId",1002))),201).path("id").asLong();
+        call(patch("/api/registrations/{id}/confirm",registration),200);
+        long application=call(post("/api/applications").contentType("application/json").content(json.writeValueAsString(Map.of("missionId",mission,"userId",1004))),201).path("id").asLong();
+        jdbc.update("update health_events set start_date=?,end_date=? where id=?",LocalDateTime.of(2035,1,1,12,0),LocalDateTime.of(2035,1,1,16,0),event);
+        jdbc.update("update event_registrations set registered_at=? where id=?",LocalDateTime.of(2035,1,1,12,0),registration);
+        jdbc.update("update volunteer_applications set applied_at=? where id=?",LocalDateTime.of(2035,1,1,12,0),application);
+        jdbc.update("update volunteer_missions set start_time=?,end_time=? where id=?",LocalDateTime.of(2035,1,1,13,0),LocalDateTime.of(2035,1,1,14,0),mission);
+        var stats=call(get("/api/events/statistics").param("startDate","2035-01-01").param("endDate","2035-01-01"),200);
+        assertThat(stats.path("kpis").path("events").asLong()).isEqualTo(1);
+        assertThat(stats.path("kpis").path("registrations").asLong()).isEqualTo(1);
+        assertThat(stats.path("kpis").path("pendingApplications").asLong()).isEqualTo(1);
+        assertThat(stats.path("kpis").path("availableMissions").asLong()).isEqualTo(1);
+        assertThat(stats.path("kpis").path("occupancy").asDouble()).isEqualTo(25.0);
+        var report=mvc.perform(get("/api/events/statistics/export").param("startDate","2035-01-01").param("endDate","2035-01-01").param("format","xlsx")
+                .with(jwt().jwt(j->j.subject("admin-test")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))).andReturn().getResponse();
+        assertThat(report.getStatus()).isEqualTo(200);
+        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(report.getContentAsByteArray()))) {
+            var cells=new java.util.ArrayList<String>();
+            for(var row:book.getSheet("Résultats"))for(var cell:row)if(cell.getCellType()==org.apache.poi.ss.usermodel.CellType.STRING)cells.add(cell.getStringCellValue());
+            assertThat(cells).contains("Publié","En attente","Événements par statut");
+        }
+        assertThat(call(get("/api/events/statistics").param("startDate","2035-01-02").param("endDate","2035-01-02"),200)
+                .path("kpis").path("occupancy").asDouble()).isZero();
+        var foreign=mvc.perform(get("/api/registrations/export").param("eventId",String.valueOf(event)).param("format","xlsx")
+                .with(jwt().jwt(j->j.subject("other-patient").tokenValue("other-patient")).authorities(new SimpleGrantedAuthority("ROLE_PATIENT")))).andReturn().getResponse();
+        assertThat(foreign.getStatus()).isEqualTo(200);
+        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(foreign.getContentAsByteArray()))) {
+            assertThat(book.getSheet("Résultats").getLastRowNum()).isZero();
+        }
+        var own=mvc.perform(get("/api/applications/search").param("missionId",String.valueOf(mission))
+                .with(jwt().jwt(j->j.subject("volunteer-token").tokenValue("volunteer-token")).authorities(new SimpleGrantedAuthority("ROLE_VOLUNTEER")))).andReturn().getResponse();
+        assertThat(own.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(own.getContentAsString()).path("totalElements").asLong()).isEqualTo(1);
+        assertThat(asUser(get("/api/events/statistics/export"),"volunteer-token","VOLUNTEER")).isEqualTo(403);
+        assertThat(asUser(get("/api/events/search"),"patient-token","MODERATOR")).isEqualTo(403);
+        jdbc.update("update volunteer_missions set start_time=?,end_time=? where id=?",LocalDateTime.now().minusMinutes(30),LocalDateTime.now().plusHours(1),mission);
+        String today=LocalDateTime.now().toLocalDate().toString();
+        assertThat(call(get("/api/events/statistics").param("startDate",today).param("endDate",today),200)
+                .path("kpis").path("availableMissions").asLong()).isZero();
     }
 
     @Test

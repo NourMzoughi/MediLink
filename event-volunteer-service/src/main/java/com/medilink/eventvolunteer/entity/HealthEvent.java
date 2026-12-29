@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "health_events")
+@Table(name = "health_events", indexes = @Index(name = "idx_events_status_start", columnList = "status,start_date"))
 public class HealthEvent {
 
     @Id

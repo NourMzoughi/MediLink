@@ -67,6 +67,12 @@ public class Identity {
 
     private boolean admin() { return hasRole("ADMIN") && "ADMIN".equals(profile.role()); }
 
+    public boolean isAdmin() { return active() && admin(); }
+    public long userId() {
+        if (!active()) throw new org.springframework.security.access.AccessDeniedException("Inactive profile");
+        return profile.id();
+    }
+
     public boolean owns(Long id) { return active() && (admin() || Objects.equals(profile.id(), id)); }
     public boolean ownsOrganizer(Long id) { return owns(id); }
     public boolean visible(EventStatus status) { return active() && (admin() || status == EventStatus.PUBLISHED); }
