@@ -74,4 +74,3 @@ public class DoctorProfile {
         this.userProfile = userProfile;
     }
 }
-

@@ -1,0 +1,9 @@
+forum:
+  clients:
+    user-service:
+      validation-enabled: true
+  events:
+    enabled: true
+  integration:
+    health-events:
+      enabled: true

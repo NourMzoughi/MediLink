@@ -8,8 +8,24 @@ Microservice de gestion des utilisateurs et de leurs profils (Patients, Médecin
 - Spring Boot 4.2.0
 - Spring Cloud 2026.0.0 (Config Client, Eureka Discovery Client)
 - Spring Data JPA + MariaDB / MySQL (`medilink_users`)
+- Spring AMQP / RabbitMQ (publication asynchrone sur `medilink.events`)
+- Spring Security OAuth2 Resource Server (Keycloak JWT + rôles)
 - Jakarta Validation
 - SpringDoc OpenAPI / Swagger UI (`3.2.1`)
+
+## Sécurité Keycloak (JWT & rôles)
+
+Le service exige un JWT Keycloak du realm medilink avec audience medilink-api. Les quatre rôles métier proviennent de realm_access.roles. GET /api/users/me résout le profil depuis sub. Les appels internes Event utilisent également le JWT. Le répertoire technique Blood/RDV utilise une clé locale générée au démarrage. Voir le [guide équipe](../docs/KEYCLOAK_TEAM_GUIDE.md) et la [matrice des droits](../docs/TEAM_KEYCLOAK_SYNC_REPORT.md).
+
+## Messagerie asynchrone (RabbitMQ)
+
+Lorsque `user.events.enabled=true` (`USER_EVENTS_ENABLED=true`), `user-service` publie des événements JSON versionnés (`schemaVersion=1`) sur l'exchange topic `medilink.events` après validation de la transaction :
+- `medilink.user.profile.created.v1` (`USER_CREATED`)
+- `medilink.user.profile.updated.v1` (`USER_UPDATED`)
+- `medilink.user.status.changed.v1` (`USER_STATUS_CHANGED`)
+- `medilink.user.profile.deleted.v1` (`USER_DELETED`)
+
+File dédiée : `medilink.notification.user.v1` (DLQ : `medilink.notification.user.v1.dlq`).
 
 ## Prérequis & ordre de démarrage
 
@@ -17,6 +33,10 @@ Microservice de gestion des utilisateurs et de leurs profils (Patients, Médecin
 2. **Eureka Server** démarré sur le port `8761` (`http://localhost:8761`)
 3. **Config Server** démarré sur le port `8888` (`http://localhost:8888/user-service/default`)
 4. **User Service** démarré sur le port `8081`
+
+## Docker
+
+Le Dockerfile Java 17 permet de construire le service. Le lanceur commun utilise le JAR Maven et fournit les paramètres du Config Server, de RabbitMQ, d'Eureka et de MySQL.
 
 ## Swagger UI
 

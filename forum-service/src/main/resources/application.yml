@@ -1,0 +1,7 @@
+# Toute la configuration du forum est centralisée dans le Config Server :
+#   config-server/src/main/resources/config/forum-service.yml
+spring:
+  application:
+    name: forum-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}

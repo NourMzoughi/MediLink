@@ -1,0 +1,6 @@
+<div class="app-shell">
+  <app-sidebar *ngIf="auth.authenticated()"></app-sidebar>
+  <main class="main-area">
+    <router-outlet></router-outlet>
+  </main>
+</div>

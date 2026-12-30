@@ -1,0 +1,96 @@
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  <div class="d-flex gap-2 flex-grow-1" style="max-width: 560px">
+    <div class="input-group">
+      <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+      <input class="form-control" type="search" placeholder="Search file name or type…"
+             (input)="onSearch($any($event.target).value)">
+      @if (loading) { <span class="input-group-text bg-white"><span class="spinner-border spinner-border-sm text-primary"></span></span> }
+    </div>
+    <select class="form-select w-auto" [(ngModel)]="query.type" (ngModelChange)="onFilterChange()">
+      <option value="">All types</option>
+      @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+  </div>
+  <button class="btn btn-primary" (click)="showUpload = !showUpload"><i class="bi bi-cloud-upload me-1"></i>Upload document</button>
+</div>
+
+@if (error) { <div class="alert alert-danger py-2">{{ error }}</div> }
+
+@if (showUpload) {
+  <div class="border rounded p-3 mb-3 bg-light">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small" for="d-file">File (pdf, png, jpg, txt, doc, docx · max 10MB)</label>
+        <input id="d-file" type="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"
+               (change)="onFileSelected($event)">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small" for="d-type">Type</label>
+        <select id="d-type" class="form-select" [(ngModel)]="uploadType">
+          @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small" for="d-name">Display name (optional)</label>
+        <input id="d-name" class="form-control" [(ngModel)]="uploadName" placeholder="Original file name">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button class="btn btn-light" (click)="showUpload = false">Cancel</button>
+        <button class="btn btn-primary" (click)="upload()" [disabled]="uploading || !file">
+          @if (uploading) { <span class="spinner-border spinner-border-sm"></span> } @else { Upload }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead class="table-light">
+      <tr>
+        <th class="sortable" (click)="sort('fileName')">File name <i class="bi" [class]="sortIcon(query, 'fileName')"></i></th>
+        <th class="sortable" (click)="sort('documentType')">Type <i class="bi" [class]="sortIcon(query, 'documentType')"></i></th>
+        <th class="sortable" (click)="sort('fileSize')">Size <i class="bi" [class]="sortIcon(query, 'fileSize')"></i></th>
+        <th class="sortable" (click)="sort('uploadedAt')">Uploaded <i class="bi" [class]="sortIcon(query, 'uploadedAt')"></i></th>
+        <th class="text-end">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (d of items; track d.id) {
+        <tr>
+          @if (editingId === d.id) {
+            <td><input class="form-control form-control-sm" [(ngModel)]="editName"></td>
+            <td>
+              <select class="form-select form-select-sm" [(ngModel)]="editType">
+                @for (t of types; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+            </td>
+            <td>{{ size(d.fileSize) }}</td>
+            <td>{{ d.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-success" (click)="saveEdit(d)"><i class="bi bi-check-lg"></i></button>
+              <button class="btn btn-sm btn-light ms-1" (click)="editingId = null"><i class="bi bi-x-lg"></i></button>
+            </td>
+          } @else {
+            <td>
+              <i class="bi me-1" [class]="d.hasFile ? 'bi-file-earmark-check text-success' : 'bi-file-earmark text-muted'"></i>
+              {{ d.fileName }}
+            </td>
+            <td><span class="badge text-bg-light border">{{ d.documentType }}</span></td>
+            <td>{{ size(d.fileSize) }}</td>
+            <td>{{ d.uploadedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-outline-primary" (click)="download(d)" [disabled]="!d.hasFile"
+                      [title]="d.hasFile ? 'Download' : 'No file attached (metadata only)'">
+                <i class="bi bi-download"></i></button>
+              <button class="btn btn-sm btn-outline-secondary ms-1" (click)="startEdit(d)"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-sm btn-outline-danger ms-1" (click)="remove(d)"><i class="bi bi-trash"></i></button>
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="text-center text-muted py-4">No document found.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

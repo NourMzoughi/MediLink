@@ -1,0 +1,17 @@
+.event-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:16px; }
+.event-card h2, section h2 { font-size:1.1rem; margin-bottom:10px; }
+.event-card p { margin-bottom:12px; overflow-wrap:anywhere; }
+.event-status { font-size:.75rem; font-weight:700; color:var(--primary); margin-bottom:8px; }
+.event-form { margin-top:16px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.event-form label { display:flex; flex-direction:column; gap:6px; font-size:.85rem; font-weight:600; }
+.wide { grid-column:1/-1; }
+.event-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding:14px 0; gap:12px; }
+.event-row p { color:var(--text-muted); font-size:.85rem; margin-top:4px; }
+.event-error,.event-success { padding:12px 16px; border-radius:8px; margin-bottom:16px; background:var(--rose-soft); color:#991b1b; }
+.event-success { background:var(--mint-soft); color:#065f46; }
+@media(max-width:720px) { .event-form {grid-template-columns:1fr} }
+
+.status-badge { display:inline-block; padding:4px 9px; border-radius:12px; background:#e5e7eb; color:#374151; font-size:.78rem; font-weight:700; }
+.status-badge[data-status=PUBLISHED], .status-badge[data-status=CONFIRMED], .status-badge[data-status=ACCEPTED], .status-badge[data-status=COMPLETED] { background:#d1fae5; color:#065f46; }
+.status-badge[data-status=PENDING] { background:#ffedd5; color:#9a3412; }
+.status-badge[data-status=REJECTED], .status-badge[data-status=CANCELLED] { background:#fee2e2; color:#991b1b; }
